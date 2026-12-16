@@ -13,3 +13,7 @@ packaging/*/pkg/
 packaging/*/Atlas/
 packaging/*/*.pkg.tar.*
 packaging/*/*.tar.gz
+
+# Nix build symlinks
+result
+result-*
