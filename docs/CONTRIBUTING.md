@@ -112,8 +112,9 @@ simpler approach fails is worth a comment. Longer explanations belong in `docs/`
 - Filesystem walks, process output and network calls run on a worker thread, then hand
   results back with `self.qt_thread().queue(...)`. Check the result is still wanted before
   applying it (see `FileSystemModel::perform_search`).
-- Paths passed to a shell are quoted with `desktop::shell_quote`. Prefer
-  `std::process::Command` with an argument list over `sh -c`.
+- Prefer `std::process::Command` with an argument list over `sh -c`. A command line of the
+  user's goes through `core::execline::shell_arguments`, which hands paths over as arguments of
+  the shell, never as part of its text; a single path is quoted with `desktop::shell_quote`.
 - Keep C++ to `native/`: only what needs Qt types cxx-qt can't bind (image providers,
   `QEasingCurve`/`QFont` gadgets, `QPainter`, `QDrag`) or a Qt service with no Rust
   equivalent (`QSettings`, `QMimeDatabase`, `QIcon` themes).

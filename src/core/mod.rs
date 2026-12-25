@@ -1,5 +1,6 @@
 pub mod desktop;
 pub mod entry;
+pub mod execline;
 pub mod exif;
 pub mod fileops;
 pub mod fileutils;

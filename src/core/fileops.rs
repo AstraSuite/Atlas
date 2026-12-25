@@ -1,7 +1,7 @@
 //! The blocking work behind FileOperations, run on worker threads.
 
+use super::execline::shell_arguments;
 use super::{paths, trash};
-use super::desktop::shell_quote;
 use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::fs::symlink;
@@ -131,24 +131,22 @@ pub fn remove_recursively(path: &str) -> bool {
     }
 }
 
-/// Runs the user's transfer command (%F = quoted sources, %d = quoted
-/// destination folder) and waits for it.
+/// Runs the user's transfer command (%F = the sources, %d = the destination
+/// folder) and waits for it.
 pub fn run_custom_transfer(command: &str, sources: &[String], destination_dir: &str) -> bool {
     if command.trim().is_empty() || sources.is_empty() {
         return false;
     }
-    let quoted: Vec<String> = sources.iter().map(|s| shell_quote(s)).collect();
-    let cmd = command.replace("%F", &quoted.join(" ")).replace("%d", &shell_quote(destination_dir));
+    let codes = [('F', sources.to_vec()), ('d', vec![destination_dir.to_string()])];
     let output = std::process::Command::new("/bin/sh")
-        .arg("-c")
-        .arg(&cmd)
+        .args(shell_arguments(command, &codes))
         .current_dir(destination_dir)
         .stdin(std::process::Stdio::null())
         .output();
     match output {
         Ok(o) if o.status.success() => true,
         Ok(o) => {
-            eprintln!("atlas.fileops: Custom transfer command failed: {cmd} {}", String::from_utf8_lossy(&o.stderr));
+            eprintln!("atlas.fileops: Custom transfer command failed: {command} {}", String::from_utf8_lossy(&o.stderr));
             false
         }
         Err(_) => false,

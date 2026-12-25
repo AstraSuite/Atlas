@@ -93,6 +93,7 @@ pub mod qobject {
 use crate::bridge::native::{from_qsl, mime, qs, qsl, to_qvariant_list};
 use crate::bridge::{mimeservice, papiruswatcher, registry};
 use crate::core::desktop::{self, shell_quote, spawn_detached, App, DesktopFile};
+use crate::core::execline::shell_arguments;
 use crate::core::paths;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QList, QString, QStringList, QVariant};
@@ -550,13 +551,19 @@ impl qobject::AppIntegration {
 
     fn open_with_app(&self, exec_line: &QString, file_path: &QString) {
         let path = file_path.to_string();
-        let mut cmd = exec_line.to_string();
-        cmd = cmd.replace("%f", &shell_quote(&path)).replace("%F", &shell_quote(&path));
-        cmd = cmd.replace("%u", &shell_quote(&file_url(&path))).replace("%U", &shell_quote(&file_url(&path)));
-        for code in ["%i", "%c", "%k", "%m"] {
-            cmd = cmd.replace(code, "");
-        }
-        spawn_detached("/bin/sh", &["-c".to_string(), cmd], None);
+        let url = vec![file_url(&path)];
+        let file = vec![path];
+        let codes = [
+            ('f', file.clone()),
+            ('F', file),
+            ('u', url.clone()),
+            ('U', url),
+            ('i', vec![]),
+            ('c', vec![]),
+            ('k', vec![]),
+            ('m', vec![]),
+        ];
+        spawn_detached("/bin/sh", &shell_arguments(&exec_line.to_string(), &codes), None);
     }
 
     fn open_in_terminal(&self, directory_path: &QString) {
@@ -636,24 +643,20 @@ impl qobject::AppIntegration {
         let primary = selected.first().cloned().unwrap_or_else(|| current_dir.clone());
         let dir_path = if selected.len() == 1 && paths::is_dir(&selected[0]) { selected[0].clone() } else { current_dir.clone() };
 
-        let (quoted_paths, quoted_urls) = if selected.is_empty() {
-            (shell_quote(&current_dir), shell_quote(&file_url(&current_dir)))
-        } else {
-            (
-                selected.iter().map(|p| shell_quote(p)).collect::<Vec<_>>().join(" "),
-                selected.iter().map(|p| shell_quote(&file_url(p))).collect::<Vec<_>>().join(" "),
-            )
-        };
-        let mut cmd = action.exec.clone();
-        cmd = cmd.replace("%f", &shell_quote(&primary));
-        cmd = cmd.replace("%F", &quoted_paths);
-        cmd = cmd.replace("%u", &shell_quote(&file_url(&primary)));
-        cmd = cmd.replace("%U", &quoted_urls);
-        cmd = cmd.replace("%d", &shell_quote(&dir_path)).replace("%D", &shell_quote(&dir_path));
-        cmd = cmd.replace("%n", &shell_quote(&paths::file_name(&primary)));
-        for code in ["%i", "%c", "%k", "%m"] {
-            cmd = cmd.replace(code, "");
-        }
+        let all = if selected.is_empty() { vec![current_dir.clone()] } else { selected.clone() };
+        let codes = [
+            ('u', vec![file_url(&primary)]),
+            ('U', all.iter().map(|p| file_url(p)).collect()),
+            ('n', vec![paths::file_name(&primary)]),
+            ('f', vec![primary]),
+            ('F', all),
+            ('d', vec![dir_path.clone()]),
+            ('D', vec![dir_path.clone()]),
+            ('i', vec![]),
+            ('c', vec![]),
+            ('k', vec![]),
+            ('m', vec![]),
+        ];
         let joined = selected.join("\n");
         let env = vec![
             ("NAUTILUS_SCRIPT_SELECTED_FILE_PATHS".to_string(), joined.clone()),
@@ -663,7 +666,7 @@ impl qobject::AppIntegration {
             ("PRISM_SELECTED_PATHS".to_string(), joined),
             ("PRISM_CURRENT_DIR".to_string(), current_dir),
         ];
-        desktop::spawn_detached_env("/bin/sh", &["-c".to_string(), cmd], Some(&dir_path), &env);
+        desktop::spawn_detached_env("/bin/sh", &shell_arguments(&action.exec, &codes), Some(&dir_path), &env);
     }
 
     fn scripts_folder_path(&self) -> QString {
