@@ -91,11 +91,24 @@ StyledRect {
                 spacing: Tokens.spacing.small
 
                 // Section 1: Local Places & Bookmarks
-                Repeater {
+                // Rows grow in and shrink out instead of shifting the list.
+                AnimatedRepeater {
                     model: PlacesModel
+                    removeDuration: Tokens.anim.durations.expressiveDefaultSpatial
 
                     delegate: StyledRect {
                         id: placeItem
+
+                        // 0 while being added or removed, easing to 1.
+                        property real reveal: AnimatedRepeater.adding || AnimatedRepeater.removing ? 0 : 1
+                        clip: true
+                        opacity: reveal
+
+                        Behavior on reveal {
+                            Anim {
+                                type: Anim.DefaultSpatial
+                            }
+                        }
 
                         required property int index
                         required property string name
@@ -116,7 +129,7 @@ StyledRect {
                         )
 
                         Layout.fillWidth: true
-                        implicitHeight: visible ? (placeRow.implicitHeight + Tokens.padding.small * 2) : 0
+                        implicitHeight: visible ? (placeRow.implicitHeight + Tokens.padding.small * 2) * reveal : 0
 
                         radius: Tokens.rounding.full
                         color: "transparent"
@@ -276,11 +289,24 @@ StyledRect {
                 }
 
                 // Section 2: Network Items
-                Repeater {
+                // Rows grow in and shrink out instead of shifting the list.
+                AnimatedRepeater {
                     model: PlacesModel
+                    removeDuration: Tokens.anim.durations.expressiveDefaultSpatial
 
                     delegate: StyledRect {
                         id: netItem
+
+                        // 0 while being added or removed, easing to 1.
+                        property real reveal: AnimatedRepeater.adding || AnimatedRepeater.removing ? 0 : 1
+                        clip: true
+                        opacity: reveal
+
+                        Behavior on reveal {
+                            Anim {
+                                type: Anim.DefaultSpatial
+                            }
+                        }
 
                         required property int index
                         required property string name
@@ -301,7 +327,7 @@ StyledRect {
                         )
 
                         Layout.fillWidth: true
-                        implicitHeight: visible ? (netRow.implicitHeight + Tokens.padding.small * 2) : 0
+                        implicitHeight: visible ? (netRow.implicitHeight + Tokens.padding.small * 2) * reveal : 0
 
                         radius: Tokens.rounding.full
                         color: "transparent"
@@ -391,11 +417,24 @@ StyledRect {
                 }
 
                 // Section 3: Devices / Drives List
-                Repeater {
+                // Rows grow in and shrink out instead of shifting the list.
+                AnimatedRepeater {
                     model: DriveManager
+                    removeDuration: Tokens.anim.durations.expressiveDefaultSpatial
 
                     delegate: StyledRect {
                         id: driveItem
+
+                        // 0 while being added or removed, easing to 1.
+                        property real reveal: AnimatedRepeater.adding || AnimatedRepeater.removing ? 0 : 1
+                        clip: true
+                        opacity: reveal
+
+                        Behavior on reveal {
+                            Anim {
+                                type: Anim.DefaultSpatial
+                            }
+                        }
 
                         required property int index
                         required property string name
@@ -417,7 +456,7 @@ StyledRect {
                         )
 
                         Layout.fillWidth: true
-                        implicitHeight: driveRow.implicitHeight + Tokens.padding.small * 2
+                        implicitHeight: (driveRow.implicitHeight + Tokens.padding.small * 2) * reveal
 
                         radius: Tokens.rounding.full
                         color: "transparent"
