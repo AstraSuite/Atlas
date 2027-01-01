@@ -28,7 +28,7 @@ Item {
         animate: root.animate
         text: root.text
         color: root.color
-        font: Tokens.font.icon.size(root.pointSize > 0 ? root.pointSize : root.fontStyle.pointSize).weight(root.fontStyle.weight).fill(root.fill.toFixed(1)).grade(root.grade).build()
+        font: Tokens.font.icon.size(root.pointSize > 0 ? root.pointSize : root.fontStyle.pointSize).weight(root.fontStyle.weight).vaxes(root.fontStyle.variableAxes).fill(root.fill.toFixed(1)).grade(root.grade).build()
     }
 
     StyledText {
