@@ -705,20 +705,17 @@ Item {
 
                 SequentialAnimation {
                     id: bounceAnim
-                    NumberAnimation {
+                    Anim {
                         target: rowItem
                         property: "scale"
                         to: 1.03
-                        duration: 120
-                        easing.type: Easing.OutQuad
+                        type: Anim.FastEffects
                     }
-                    NumberAnimation {
+                    Anim {
                         target: rowItem
                         property: "scale"
                         to: 1.0
-                        duration: 200
-                        easing.type: Easing.OutBack
-                        easing.overshoot: 1.4
+                        type: Anim.FastSpatial
                     }
                 }
 
