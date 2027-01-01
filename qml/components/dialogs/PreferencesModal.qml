@@ -131,6 +131,17 @@ MouseArea {
     ]
     readonly property var iconSizeValues: [16, 20, 24, 32]
 
+    readonly property list<MenuItem> sortOrderItems: [
+        MenuItem {
+            text: qsTr("Ascending")
+            icon: "arrow_upward"
+        },
+        MenuItem {
+            text: qsTr("Descending")
+            icon: "arrow_downward"
+        }
+    ]
+
     readonly property list<MenuItem> sortFieldItems: [
         MenuItem {
             text: qsTr("Name")
@@ -478,18 +489,12 @@ MouseArea {
                                             onToggled: AppController.directorySpecificViews = checked
                                         }
 
-                                        RowLayout {
-                                            Layout.fillWidth: true
+                                        RowButton {
                                             visible: AppController.directorySpecificViews
-                                            spacing: Tokens.spacing.small
-
-                                            Item { Layout.fillWidth: true }
-
-                                            TextButton {
-                                                type: ButtonBase.Text
-                                                text: qsTr("Forget saved folder views")
-                                                onClicked: AppController.forgetDirectoryViews()
-                                            }
+                                            icon: "history_toggle_off"
+                                            text: qsTr("Forget Saved Folder Views")
+                                            subtext: qsTr("Go back to the default view in every folder")
+                                            onClicked: AppController.forgetDirectoryViews()
                                         }
 
                                         ToggleRow {
@@ -956,15 +961,15 @@ MouseArea {
                                             onSelected: item => AppController.defaultSortField = root.sortFieldValues[root.sortFieldItems.indexOf(item)]
                                         }
 
-                                        RowButton {
-                                            icon: AppController.defaultSortOrder === 0 ? "arrow_upward" : "arrow_downward"
-                                            text: qsTr("Sort Direction")
-                                            subtext: AppController.defaultSortOrder === 0 ? qsTr("Ascending (A to Z, oldest first)") : qsTr("Descending (Z to A, newest first)")
-                                            onClicked: AppController.defaultSortOrder = (AppController.defaultSortOrder === 0 ? 1 : 0)
+                                        SelectRow {
+                                            label: qsTr("Sort Direction")
+                                            subtext: AppController.defaultSortOrder === 0 ? qsTr("A to Z, smallest and oldest first") : qsTr("Z to A, largest and newest first")
+                                            menuItems: root.sortOrderItems
+                                            active: root.sortOrderItems[AppController.defaultSortOrder === 0 ? 0 : 1]
+                                            onSelected: item => AppController.defaultSortOrder = root.sortOrderItems.indexOf(item)
                                         }
 
                                         ToggleRow {
-                                            last: true
                                             iconName: "folder"
                                             text: qsTr("Folders First")
                                             subtext: qsTr("Always display folders above files when sorting")
@@ -973,6 +978,7 @@ MouseArea {
                                         }
 
                                         ToggleRow {
+                                            last: true
                                             iconName: "match_case"
                                             text: qsTr("Case-Sensitive Sorting")
                                             subtext: qsTr("Sort uppercase names before lowercase ones instead of mixing them")
@@ -1177,13 +1183,6 @@ MouseArea {
                         }
                     }
                     }
-                    }
-
-                    StyledRect {
-                        Layout.fillWidth: true
-                        Layout.topMargin: Tokens.spacing.extraSmall
-                        implicitHeight: 1
-                        color: Qt.alpha(Colours.palette.m3outlineVariant, 0.6)
                     }
 
                     // Bottom Action Buttons
