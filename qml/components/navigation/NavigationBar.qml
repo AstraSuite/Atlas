@@ -343,8 +343,7 @@ StyledRect {
             }
             }
 
-            // Search subfolders, then edit the path (B). While editing, the
-            // edit button confirms; while searching, the search button closes.
+            // Edit the path (B). While editing, the edit button confirms.
             Row {
                 id: barButtons
 
@@ -352,24 +351,6 @@ StyledRect {
                 anchors.rightMargin: Tokens.padding.extraSmall
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Tokens.spacing.extraSmall
-
-                IconButton {
-                    id: searchButton
-
-                    visible: !root.isEditingPath
-                    implicitHeight: editButton.implicitHeight
-
-                    type: root.isDeepSearching ? IconButton.Filled : IconButton.Text
-                    isRound: true
-                    icon: root.isDeepSearching ? "close" : "search"
-                    font: Tokens.font.icon.small
-                    onClicked: root.isDeepSearching ? root.closeDeepSearch() : root.openDeepSearch()
-
-                    StyledToolTip {
-                        text: root.isDeepSearching ? qsTr("Close search (Esc)") : qsTr("Search subfolders (%1)").arg((ShortcutManager.bindings["nav.searchSubfolders"] || [])[0] || "")
-                        visible: searchButton.hovered
-                    }
-                }
 
                 IconButton {
                     id: editButton
@@ -682,6 +663,18 @@ StyledRect {
             }
 
 
+        }
+
+        // Search subfolders: turns the address bar into a search field.
+        NavButton {
+            id: searchButton
+
+            type: IconButton.Tonal
+            isToggle: true
+            checked: root.isDeepSearching
+            icon: "search"
+            tip: root.isDeepSearching ? qsTr("Close search (Esc)") : qsTr("Search subfolders (%1)").arg((ShortcutManager.bindings["nav.searchSubfolders"] || [])[0] || "")
+            onClicked: root.isDeepSearching ? root.closeDeepSearch() : root.openDeepSearch()
         }
 
         IconTextButton {
