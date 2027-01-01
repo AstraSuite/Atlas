@@ -339,6 +339,14 @@ void Colours::reload() {
     }
     m_palette->apply(scheme.colours);
     m_tPalette->apply(scheme.colours);
+    QList<QColor> terminal;
+    for (int i = 0; i < 16; ++i) {
+        const QColor c = scheme.colours.value(QStringLiteral("m3term%1").arg(i));
+        if (!c.isValid())
+            break;
+        terminal.append(c);
+    }
+    m_terminal = terminal.size() == 16 ? terminal : QList<QColor>();
 }
 
 } // namespace atlas

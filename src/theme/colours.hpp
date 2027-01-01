@@ -10,6 +10,7 @@
 
 #include <QColor>
 #include <QFileSystemWatcher>
+#include <QList>
 #include <QObject>
 #include <QTimer>
 #include <QtQmlIntegration/qqmlintegration.h>
@@ -142,6 +143,9 @@ public:
     [[nodiscard]] QString nerdFamily() const { return m_nerdFamily; }
 
     Q_INVOKABLE void reload();
+    // The 16 terminal colours of the scheme (Caelestia's term0-term15), or
+    // empty when it has none.
+    [[nodiscard]] QList<QColor> terminalColours() const { return m_terminal; }
     // The Nerd glyph TTY draws for the Material symbol `name`; empty outside
     // TTY, without a Nerd face, or for a symbol it has none for.
     Q_INVOKABLE QString nerdGlyph(const QString& name) const;
@@ -160,6 +164,7 @@ private:
     int m_style = 0;
     bool m_tty = false;
     QString m_nerdFamily;
+    QList<QColor> m_terminal;
     M3Palette* m_palette;
     M3Palette* m_tPalette;
     QFileSystemWatcher m_watcher;
