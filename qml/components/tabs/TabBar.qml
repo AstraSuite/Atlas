@@ -11,26 +11,24 @@ StyledRect {
 
     readonly property bool hasSplit: TabManager.currentTab ? TabManager.currentTab.isSplit : false
     readonly property bool shouldShow: TabManager.count > 1 || hasSplit
-    // Under the address bar: the track is as tall as it, with the gap the
-    // address bar keeps in its own row (48 - 30) / 2 below, so the space
-    // above and below the track match.
-    readonly property int rowGap: 9
-    implicitHeight: shouldShow ? (Colours.tty ? 40 : 30 + rowGap) : 0
+    // Under the address bar: the track is as tall as its location pill,
+    // with the header's own padding below it, so the space above and below
+    // the track match.
+    property real trackHeight: 30
+    readonly property real rowGap: Tokens.padding.medium
+    implicitHeight: shouldShow ? (Colours.tty ? 40 : trackHeight + rowGap) : 0
     visible: implicitHeight > 0
     clip: true
     color: "transparent"
 
     Behavior on implicitHeight {
-        NumberAnimation {
-            duration: 180
-            easing.type: Easing.OutCubic
-        }
+        Anim {}
     }
 
     // The track never runs past the window: tabs shrink to share it, and
     // past their smallest it scrolls (wheel or drag), keeping the current
     // tab in view. The + button stays beside it.
-    readonly property real addWidth: 36 + 14
+    readonly property real addWidth: addButton.implicitWidth + 14
     readonly property real trackRoom: Math.max(0, area.width - addWidth)
     readonly property real tabShare: TabManager.count > 0
         ? (trackRoom - track.trackPad * 2 - tabsInner.spacing * (TabManager.count - 1)) / TabManager.count
@@ -70,7 +68,7 @@ StyledRect {
         StyledRect {
             id: track
 
-            readonly property real trackPad: Colours.tty ? 0 : Tokens.padding.extraSmall / 2 + 1
+            readonly property real trackPad: Colours.tty ? 0 : Tokens.padding.extraSmall
 
             width: Math.min(tabsInner.implicitWidth + trackPad * 2, root.trackRoom)
             height: parent.height
@@ -89,13 +87,11 @@ StyledRect {
                 boundsBehavior: Flickable.StopAtBounds
                 onWidthChanged: Qt.callLater(root.showCurrent)
 
-                NumberAnimation {
+                Anim {
                     id: scrollAnim
 
                     target: trackFlick
                     property: "contentX"
-                    duration: Tokens.anim.durations.normal
-                    easing: Tokens.anim.standard
                 }
 
                 WheelHandler {
@@ -111,7 +107,7 @@ StyledRect {
                     id: tabsInner
 
                     height: trackFlick.height
-                    spacing: Colours.tty ? -6 : Tokens.spacing.extraSmall / 2 + 1
+                    spacing: Colours.tty ? -6 : Tokens.spacing.extraSmall
 
                     Repeater {
                         id: tabRepeater
@@ -156,53 +152,36 @@ StyledRect {
                                 }
                             }
 
-                            // A segment of the track: round at the track's ends and
-                        // when current, small corners where it meets its
-                        // neighbours.
-                        StyledRect {
+                            // A round pill in the track, as the breadcrumb's
+                            // TextButtons are: filled primaryContainer when current.
+                            StyledRect {
                             id: segment
-
-                            readonly property real inner: Tokens.rounding.extraSmall
-                            readonly property real full: height / 2
-                            readonly property bool first: tabItem.index === 0
-                            readonly property bool last: tabItem.index === TabManager.count - 1
-                            property real leftRadius: tabItem.selected || first ? full : inner
-                            property real rightRadius: tabItem.selected || last ? full : inner
 
                             anchors.fill: parent
                             visible: !Colours.tty
-                            topLeftRadius: leftRadius
-                            bottomLeftRadius: leftRadius
-                            topRightRadius: rightRadius
-                            bottomRightRadius: rightRadius
+                            radius: Tokens.rounding.full
                             color: {
                                 if (tabDropArea.containsDrag)
                                     return Colours.palette.m3tertiaryContainer;
                                 if (tabItem.selected)
                                     return Colours.palette.m3primaryContainer;
-                                if (tabDragArea.containsMouse)
-                                    return Colours.tPalette.m3surfaceContainerHighest;
-                                return Qt.alpha(Colours.tPalette.m3surfaceContainerHighest, 0);
+                                return Qt.alpha(Colours.palette.m3primaryContainer, 0);
                             }
 
-                            Behavior on leftRadius {
-                                Anim {
-                                    type: Anim.FastSpatial
-                                }
-                            }
-                            Behavior on rightRadius {
-                                Anim {
-                                    type: Anim.FastSpatial
-                                }
+                            Behavior on color {
+                                CAnim {}
                             }
                         }
 
-                            // Drag & Click MouseArea for Tab selection & reordering
-                            MouseArea {
+                            // Selection, reordering and the hover/press layer:
+                            // caelestia's StateLayer is the tab's MouseArea.
+                            StateLayer {
                                 id: tabDragArea
                                 anchors.fill: parent
                                 z: 1
-                                hoverEnabled: true
+                                radius: Tokens.rounding.full
+                                color: tabItem.selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
+                                stateOpacity: Colours.tty ? 0 : (containsMouse ? 0.08 : 0)
                                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                                 cursorShape: pressed ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 
@@ -338,47 +317,23 @@ StyledRect {
                                     }
 
                                     // Close Left / Main Pane Button
-                                    Item {
-                                        implicitWidth: 20
-                                        implicitHeight: 20
+IconButton {
+                                        id: closeHover1
                                         visible: tabItem.isSplit || TabManager.count > 1
                                         z: 20
-
-                                        StyledRect {
-                                            anchors.fill: parent
-                                            radius: Tokens.rounding.full
-                                            color: closeHover1.containsMouse ? (tabItem.selected ? Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.12) : Colours.tPalette.m3surfaceContainerHighest) : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
-
-                                            MaterialIcon {
-                                                anchors.centerIn: parent
-                                                text: "close"
-                                                fontStyle: Tokens.font.icon.small
-                                                color: closeHover1.containsMouse ? Colours.palette.m3error : (tabItem.selected && !Colours.tty ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant)
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            id: closeHover1
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            preventStealing: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: mouse => {
-                                                mouse.accepted = true;
-                                                if (tabItem.isSplit) {
-                                                    TabManager.closeSplitPane(tabItem.index, 0);
-                                                } else {
-                                                    TabManager.closeTab(tabItem.index);
-                                                }
-                                            }
-                                        }
+                                        type: IconButton.Text
+                                        isRound: true
+                                        icon: "close"
+                                        font: Tokens.font.icon.small
+                                        padding: 2
+                                        inactiveOnColour: hovered ? Colours.palette.m3error : (tabItem.selected && !Colours.tty ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant)
+                                        onClicked: tabItem.isSplit ? TabManager.closeSplitPane(tabItem.index, 0) : TabManager.closeTab(tabItem.index)
 
                                         StyledToolTip {
                                             text: tabItem.isSplit ? qsTr("Close pane") : qsTr("Close tab (Ctrl+W)")
-                                            visible: closeHover1.containsMouse
+                                            visible: parent.hovered
                                         }
-                                    }
-                                }
+                                    }                                }
 
                                 // Split Tab Joined Divider
                                 Rectangle {
@@ -418,42 +373,22 @@ StyledRect {
                                     }
 
                                     // Close Secondary Pane Button
-                                    Item {
-                                        implicitWidth: 20
-                                        implicitHeight: 20
+IconButton {
+                                        id: closeHover2
                                         z: 20
-
-                                        StyledRect {
-                                            anchors.fill: parent
-                                            radius: Tokens.rounding.full
-                                            color: closeHover2.containsMouse ? (tabItem.selected ? Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.12) : Colours.tPalette.m3surfaceContainerHighest) : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
-
-                                            MaterialIcon {
-                                                anchors.centerIn: parent
-                                                text: "close"
-                                                fontStyle: Tokens.font.icon.small
-                                                color: closeHover2.containsMouse ? Colours.palette.m3error : (tabItem.selected && !Colours.tty ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant)
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            id: closeHover2
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            preventStealing: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: mouse => {
-                                                mouse.accepted = true;
-                                                TabManager.closeSplitPane(tabItem.index, 1);
-                                            }
-                                        }
+                                        type: IconButton.Text
+                                        isRound: true
+                                        icon: "close"
+                                        font: Tokens.font.icon.small
+                                        padding: 2
+                                        inactiveOnColour: hovered ? Colours.palette.m3error : (tabItem.selected && !Colours.tty ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant)
+                                        onClicked: TabManager.closeSplitPane(tabItem.index, 1)
 
                                         StyledToolTip {
                                             text: qsTr("Close pane")
-                                            visible: closeHover2.containsMouse
+                                            visible: parent.hovered
                                         }
-                                    }
-                                }
+                                    }                                }
                             }
                         }
                     }
@@ -478,40 +413,19 @@ StyledRect {
                 }
             }
 
-            Item {
-                width: 36
-                height: area.height
-                z: 2
+            IconButton {
+                id: addButton
 
-                StyledRect {
-                    anchors.centerIn: parent
-                    implicitWidth: 28
-                    implicitHeight: 28
-                    radius: Tokens.rounding.full
-                    color: addHover.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
+                anchors.verticalCenter: parent.verticalCenter
+                type: IconButton.Text
+                isRound: true
+                icon: "add"
+                onClicked: TabManager.newTab()
 
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: "add"
-                        color: Colours.palette.m3onSurface
-                        fontStyle: Tokens.font.icon.small
-                    }
-
-                    MouseArea {
-                        id: addHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: TabManager.newTab()
-                    }
-
-                    StyledToolTip {
-                        text: qsTr("New tab (Ctrl+T)")
-                        visible: addHover.containsMouse
-                    }
+                StyledToolTip {
+                    text: qsTr("New tab (Ctrl+T)")
+                    visible: parent.hovered
                 }
-            }
-        }
+            }        }
     }
 }

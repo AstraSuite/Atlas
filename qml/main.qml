@@ -238,6 +238,7 @@ ApplicationWindow {
 
                     TabBar {
                         Layout.fillWidth: true
+                        trackHeight: navBar.locationHeight
                         onTabContextMenuRequested: (idx, gx, gy) => {
                             tabContextMenu.open(gx, gy, idx);
                         }
