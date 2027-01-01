@@ -487,8 +487,6 @@ MouseArea {
                         ButtonGroup {
                             Layout.fillWidth: true
                             buttonHeight: 32
-                            inactiveColor: Colours.palette.m3surfaceContainerHigh
-                            activeColor: Colours.palette.m3primaryContainer
 
                             ButtonGroupItem {
                                 text: qsTr("Name only")
@@ -660,8 +658,6 @@ MouseArea {
                                         ButtonGroup {
                                             Layout.fillWidth: true
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: "1, 2, 3"
@@ -704,8 +700,6 @@ MouseArea {
                                         ButtonGroup {
                                             Layout.fillWidth: true
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: qsTr("Name - Number")
@@ -887,8 +881,6 @@ MouseArea {
 
                                         ButtonGroup {
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: qsTr("From Start")
@@ -904,8 +896,6 @@ MouseArea {
 
                                         ButtonGroup {
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: qsTr("Insert")
@@ -989,8 +979,6 @@ MouseArea {
 
                                         ButtonGroup {
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: qsTr("From Start")
@@ -1021,8 +1009,6 @@ MouseArea {
                                     ButtonGroup {
                                         Layout.fillWidth: true
                                         buttonHeight: 32
-                                        inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                        activeColor: Colours.palette.m3primaryContainer
 
                                         ButtonGroupItem {
                                             text: qsTr("lowercase")
@@ -1044,8 +1030,6 @@ MouseArea {
                                     ButtonGroup {
                                         Layout.fillWidth: true
                                         buttonHeight: 32
-                                        inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                        activeColor: Colours.palette.m3primaryContainer
 
                                         ButtonGroupItem {
                                             text: qsTr("First upper")
@@ -1090,8 +1074,6 @@ MouseArea {
                                         ButtonGroup {
                                             Layout.fillWidth: true
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: qsTr("Current Date")
@@ -1124,8 +1106,6 @@ MouseArea {
                                         ButtonGroup {
                                             Layout.fillWidth: true
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: "YYYY-MM-DD"
@@ -1158,8 +1138,6 @@ MouseArea {
                                         ButtonGroup {
                                             Layout.fillWidth: true
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: qsTr("Prefix (Start)")
@@ -1304,32 +1282,28 @@ MouseArea {
                                         implicitWidth: 44
                                         spacing: 0
 
-                                        MaterialIcon {
-                                            text: "arrow_upward"
-                                            color: rowRect.index > 0 ? Colours.palette.m3onSurface : Colours.palette.m3outline
-                                            fontStyle: Tokens.font.icon.small
+                                        IconButton {
                                             opacity: rowHover.containsMouse ? 1.0 : 0.45
+                                            type: IconButton.Text
+                                            isRound: true
+                                            icon: "arrow_upward"
+                                            disabled: rowRect.index <= 0
+                                            font: Tokens.font.icon.small
+                                            onClicked: root.moveItem(rowRect.index, rowRect.index - 1)
+
                                             Behavior on opacity { Anim { type: Anim.FastEffects } }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: rowRect.index > 0 ? Qt.PointingHandCursor : undefined
-                                                onClicked: root.moveItem(rowRect.index, rowRect.index - 1)
-                                            }
                                         }
 
-                                        MaterialIcon {
-                                            text: "arrow_downward"
-                                            color: rowRect.index < root.fileItems.length - 1 ? Colours.palette.m3onSurface : Colours.palette.m3outline
-                                            fontStyle: Tokens.font.icon.small
+                                        IconButton {
                                             opacity: rowHover.containsMouse ? 1.0 : 0.45
+                                            type: IconButton.Text
+                                            isRound: true
+                                            icon: "arrow_downward"
+                                            disabled: rowRect.index >= root.fileItems.length - 1
+                                            font: Tokens.font.icon.small
+                                            onClicked: root.moveItem(rowRect.index, rowRect.index + 1)
+
                                             Behavior on opacity { Anim { type: Anim.FastEffects } }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: rowRect.index < root.fileItems.length - 1 ? Qt.PointingHandCursor : undefined
-                                                onClicked: root.moveItem(rowRect.index, rowRect.index + 1)
-                                            }
                                         }
                                     }
 
@@ -1401,20 +1375,17 @@ MouseArea {
                                     }
 
                                     // Remove item button
-                                    MaterialIcon {
-                                        text: "close"
-                                        color: removeHover.containsMouse ? Colours.palette.m3error : Colours.palette.m3outline
-                                        fontStyle: Tokens.font.icon.small
-                                        opacity: rowHover.containsMouse ? 1.0 : 0.4
-                                        Behavior on opacity { Anim { type: Anim.FastEffects } }
+                                    IconButton {
+                                        id: removeHover
 
-                                        MouseArea {
-                                            id: removeHover
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.removeItem(rowRect.index)
-                                        }
+                                        opacity: rowHover.containsMouse ? 1.0 : 0.4
+                                        type: IconButton.Text
+                                        isRound: true
+                                        icon: "close"
+                                        font: Tokens.font.icon.small
+                                        onClicked: root.removeItem(rowRect.index)
+
+                                        Behavior on opacity { Anim { type: Anim.FastEffects } }
                                     }
                                 }
                             }

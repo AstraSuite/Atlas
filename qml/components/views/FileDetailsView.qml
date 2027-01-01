@@ -89,6 +89,32 @@ Item {
         }
     }
 
+    // caelestia's FolderContents fades the view out and back in when the
+    // folder changes; the new folder fades in from a quick dip.
+    SequentialAnimation {
+        id: folderFade
+
+        Anim {
+            target: listView
+            property: "opacity"
+            to: 0
+            type: Anim.FastEffects
+        }
+        Anim {
+            target: listView
+            property: "opacity"
+            to: 1
+            type: Anim.DefaultEffects
+        }
+    }
+
+    Connections {
+        target: root.model
+        function onPathChanged() {
+            folderFade.restart();
+        }
+    }
+
     signal openItem(var item)
     signal openItemInNewTab(var item)
     signal itemContextMenu(var item, real mouseX, real mouseY)
@@ -337,7 +363,7 @@ Item {
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: 36
-            radius: Tokens.rounding.small
+            radius: Tokens.rounding.full
             color: Colours.tPalette.m3surfaceContainerHigh
 
             RowLayout {
@@ -490,7 +516,6 @@ Item {
             interactive: false
             boundsBehavior: Flickable.DragAndOvershootBounds
             maximumFlickVelocity: 5000
-            flickDeceleration: 5000
 
             WheelHandler {
                 target: listView
@@ -537,6 +562,9 @@ Item {
             }
 
             Keys.onEscapePressed: {
+                // An open search closes first; the selection clears on the next Esc.
+                if (typeof floatingDismiss !== "undefined" && floatingDismiss.dismissOne())
+                    return;
                 currentIndex = -1;
                 root.selectedPaths = [];
             }
@@ -622,14 +650,14 @@ Item {
                         event.accepted = true;
                         return;
                     } else if (event.key === Qt.Key_Slash) {
-                        if (typeof navBar !== "undefined" && navBar) {
-                            navBar.openSearch("");
+                        if (typeof footerSearch !== "undefined" && footerSearch) {
+                            footerSearch.open("");
                         }
                         event.accepted = true;
                         return;
                     } else if (event.key === Qt.Key_Backspace) {
-                        if (root.model && root.model.isSearching && typeof navBar !== "undefined" && navBar) {
-                            navBar.closeSearch();
+                        if (root.model && root.model.isSearching && typeof footerSearch !== "undefined" && footerSearch) {
+                            footerSearch.close();
                             event.accepted = true;
                             return;
                         }
@@ -644,7 +672,11 @@ Item {
                     let ch = event.text;
                     let code = ch.charCodeAt(0);
                     if (code >= 32 && ch !== ' ') {
-                        root.handleTypeAhead(ch);
+                        // Typing filters the folder, as in caelestia-shell\'s file dialog.
+                        if (typeof footerSearch !== "undefined" && footerSearch)
+                            footerSearch.open(ch);
+                        else
+                            root.handleTypeAhead(ch);
                         event.accepted = true;
                         return;
                     }
@@ -670,13 +702,58 @@ Item {
                 width: listView.width
                 implicitHeight: root.rowHeight
 
-                radius: Tokens.rounding.small
-                color: folderDropArea.containsDrag
-                    ? Colours.palette.m3primaryContainer
-                    : (isSelected ? Colours.palette.m3secondaryContainer : (rowHover.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : (index % 2 === 1 ? Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0.3) : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0))))
+                // Rows are a connected list of tiles, as in caelestia's
+                // Nexus: small inner corners, large ones at the list's ends,
+                // and a selected row rounds out in primaryContainer.
+                readonly property bool highlighted: isSelected || folderDropArea.containsDrag
+                readonly property real cornerRadius: highlighted ? Tokens.rounding.large : Tokens.rounding.extraSmall
+                readonly property real topRadius: index === 0 ? Tokens.rounding.large : cornerRadius
+                readonly property real bottomRadius: index === listView.count - 1 ? Tokens.rounding.large : cornerRadius
 
-                // Cut & Hidden & Dragging Files Indication: Darkened / Ghosted Opacity
-                opacity: isDragged ? 0.35 : (isCut ? 0.38 : (isHidden && !AppController.opaqueHidden ? 0.58 : 1.0))
+                radius: 0
+                color: "transparent"
+
+                StyledRect {
+                    id: tile
+
+                    anchors.fill: parent
+                    anchors.topMargin: 1
+                    anchors.bottomMargin: 1
+                    z: -1
+                    color: folderDropArea.containsDrag ? Colours.palette.m3tertiaryContainer : rowItem.isSelected ? Colours.palette.m3primaryContainer : Colours.tPalette.m3surfaceContainer
+                    topLeftRadius: rowItem.topRadius
+                    topRightRadius: rowItem.topRadius
+                    bottomLeftRadius: rowItem.bottomRadius
+                    bottomRightRadius: rowItem.bottomRadius
+
+                    Behavior on color {
+                        CAnim {}
+                    }
+                    Behavior on topLeftRadius {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+                    Behavior on topRightRadius {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+                    Behavior on bottomLeftRadius {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+                    Behavior on bottomRightRadius {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+                }
+
+                // Cut and dragged files are ghosted; hidden ones fade their
+                // icon only, as caelestia does.
+                opacity: isDragged ? 0.35 : (isCut ? 0.38 : 1.0)
 
                 scale: folderDropArea.containsDrag ? 1.02 : 1.0
                 Behavior on scale {
@@ -701,20 +778,17 @@ Item {
 
                 SequentialAnimation {
                     id: bounceAnim
-                    NumberAnimation {
+                    Anim {
                         target: rowItem
                         property: "scale"
                         to: 1.03
-                        duration: 120
-                        easing.type: Easing.OutQuad
+                        type: Anim.FastEffects
                     }
-                    NumberAnimation {
+                    Anim {
                         target: rowItem
                         property: "scale"
                         to: 1.0
-                        duration: 200
-                        easing.type: Easing.OutBack
-                        easing.overshoot: 1.4
+                        type: Anim.FastSpatial
                     }
                 }
 
@@ -754,9 +828,15 @@ Item {
                     }
                 }
 
-                MouseArea {
+                StateLayer {
                     id: rowHover
                     anchors.fill: parent
+                    topLeftRadius: tile.topLeftRadius
+                    topRightRadius: tile.topRightRadius
+                    bottomLeftRadius: tile.bottomLeftRadius
+                    bottomRightRadius: tile.bottomRightRadius
+                    color: rowItem.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                    stateOpacity: Colours.tty ? 0 : (containsMouse ? 0.08 : 0)
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.ExtraButton1 | Qt.ExtraButton2
 
@@ -930,6 +1010,7 @@ Item {
                                 id: rowIcon
                                 anchors.fill: parent
                                 implicitSize: root.iconSize
+                                opacity: rowItem.isHidden && !AppController.opaqueHidden ? 0.5 : 1
 
                                 source: {
                                     const file = rowItem.modelData;
@@ -938,7 +1019,7 @@ Item {
                                         let t = file.lastModified ? file.lastModified.getTime() : file.size;
                                         return "image://thumb/" + file.path + "?t=" + t;
                                     } else {
-                                        return FileUtils.iconForFile(file.name, file.isDir, file.mimeType);
+                                        return file.iconSource;
                                     }
                                 }
                             }
@@ -976,7 +1057,7 @@ Item {
                                 if (rowItem.modelData.isSymLink) name += " ↳"
                                 return FileNameHelper.elideFileName(name, this, width, font)
                             }
-                            color: rowItem.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                            color: rowItem.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
                             font: Tokens.font.body.small
                             elide: Text.ElideRight
                         }
@@ -990,7 +1071,7 @@ Item {
 
                             Layout.preferredWidth: root.colWidth(modelData, root.columnSpecs[modelData].width)
                             text: root.cellText(rowItem.modelData, modelData)
-                            color: modelData === "perms" ? Colours.palette.m3outline : Colours.palette.m3onSurfaceVariant
+                            color: rowItem.isSelected ? Colours.palette.m3onPrimaryContainer : (modelData === "perms" ? Colours.palette.m3outline : Colours.palette.m3onSurfaceVariant)
                             font: modelData === "perms" ? Tokens.font.mono.small : Tokens.font.body.small
                             elide: modelData === "origPath" ? Text.ElideMiddle : Text.ElideRight
                         }

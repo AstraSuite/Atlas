@@ -5,7 +5,8 @@
 #   packaging/update.sh 1.4.0
 #
 # Run it after the release workflow has uploaded the tarball and binary for
-# that tag, then copy each folder into its AUR clone and push.
+# that tag; publish-aur.sh then pushes the packages. The Release workflow
+# runs both on every tag.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -16,6 +17,10 @@ for pkg in astra-atlas astra-atlas-bin; do
 	(cd "${pkg}" && updpkgsums && makepkg --printsrcinfo > .SRCINFO)
 done
 
+# The -git package's version is the one makepkg would read at the tag.
+if sha=$(git rev-parse --short=7 "v${version}^{commit}" 2>/dev/null); then
+	sed -i -e "s/^pkgver=.*/pkgver=${version}.r0.g${sha}/" -e "s/^pkgrel=.*/pkgrel=1/" astra-atlas-git/PKGBUILD
+fi
 (cd astra-atlas-git && makepkg --printsrcinfo > .SRCINFO)
 
 # updpkgsums leaves the downloads behind

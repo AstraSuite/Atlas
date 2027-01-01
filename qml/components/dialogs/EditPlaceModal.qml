@@ -81,6 +81,7 @@ MouseArea {
 
             // Header with current selected icon preview
             RowLayout {
+                Layout.fillWidth: true
                 spacing: Tokens.spacing.small
 
                 StyledRect {
@@ -108,6 +109,7 @@ MouseArea {
                     }
 
                     StyledText {
+                        Layout.fillWidth: true
                         text: root.placePath
                         color: Colours.palette.m3outline
                         font: Tokens.font.body.small
@@ -226,19 +228,16 @@ MouseArea {
                             }
                         }
 
-                        MaterialIcon {
+                        IconButton {
                             visible: iconSearchInput.text.length > 0
-                            text: "close"
-                            fontStyle: Tokens.font.icon.small
-                            color: Colours.palette.m3onSurfaceVariant
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    iconSearchInput.text = "";
-                                    root.iconSearchQuery = "";
-                                    root.updateIcons();
-                                }
+                            type: IconButton.Text
+                            isRound: true
+                            icon: "close"
+                            font: Tokens.font.icon.small
+                            onClicked: {
+                                iconSearchInput.text = "";
+                                root.iconSearchQuery = "";
+                                root.updateIcons();
                             }
                         }
                     }

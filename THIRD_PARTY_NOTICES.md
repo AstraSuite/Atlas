@@ -61,15 +61,34 @@ You may obtain a copy of the License at
 
 ---
 
-### 4. Rust crates
+### 4. caelestia-shell components
 
-- **Copyright:** their respective authors
-- **License:** MIT, Apache-2.0, or dual MIT/Apache-2.0 (each crate's license is in its
-  `Cargo.toml`)
+- **Source:** [caelestia-shell](https://github.com/caelestia-dots/shell), revision `30089ef7`
+- **Copyright:** (c) the caelestia-shell contributors
+- **License:** GNU General Public License v3.0 or later (the same as Atlas; see `LICENSE`)
 
-The binary statically links the crates listed in `Cargo.lock`, among them
-[cxx](https://github.com/dtolnay/cxx) and [cxx-qt](https://github.com/KDAB/cxx-qt) (Qt
-bindings), [serde_json](https://github.com/serde-rs/json),
-[kamadak-exif](https://github.com/kamadak/exif-rs) (EXIF metadata),
-[ureq](https://github.com/algesten/ureq) (uploads) and
-[quick-xml](https://github.com/tafia/quick-xml) (bookmarks and recent files).
+`src/vendor/caelestia/` holds C++ copied from caelestia-shell's `plugin/src/Caelestia/`:
+Blobs (`BlobGroup`, `BlobRect`, `BlobInvertedRect`, their material and shaders),
+`LazyGridView`/`LazyListView`/`LazyViewBase`, `AnimatedRepeater`, `ButtonRow`, `WavyLine`, `LinearIndicatorManager`,
+`FilterModel`, and `CUtils`. Each file is unchanged apart from a header naming its origin,
+except `CUtils`, which keeps only the helpers Atlas uses. Atlas's file-dialog look is
+based on caelestia-shell's file picker, and QML adapted from it carries a note saying so.
+Atlas does not need caelestia-shell, caelestia-lib or Quickshell installed.
+
+---
+
+### 5. M3Shapes
+
+- **Source:** [m3shapes](https://github.com/soramanew/m3shapes), revision `8a6fe89`
+- **Copyright:** (c) soramanew and the M3Shapes contributors
+- **License:** Apache License, Version 2.0 (full text in `third_party/m3shapes/LICENSE`)
+
+`third_party/m3shapes/` is M3Shapes' source, unchanged, built by Atlas's own
+`CMakeLists.txt` into a static QML module imported as `AtlasShapes`.
+
+---
+
+### 6. KDE Frameworks and Qt
+
+Atlas links KDE Frameworks 6 (KIO, Solid, KFileMetaData, KBookmarks, KService, KCoreAddons,
+KConfig) and Qt 6 dynamically, under the LGPL-2.1-or-later / LGPL-3.0 terms of those libraries.

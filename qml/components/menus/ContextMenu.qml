@@ -151,6 +151,14 @@ MouseArea {
                                 list.push({ text: qsTr("Preview (Space)"), icon: "visibility", action: "preview" });
                             }
                             list.push({ text: qsTr("Open"), icon: "open_in_new", action: "open" });
+                            // Atlas's own viewers, for the files they handle.
+                            const viewer = FileViewers.kindFor(root.targetItem.path);
+                            if (viewer === "text")
+                                list.push({ text: qsTr("Edit in Atlas"), icon: "edit_note", action: "openInAtlas" });
+                            else if (viewer === "pdf")
+                                list.push({ text: qsTr("View in Atlas"), icon: "picture_as_pdf", action: "openInAtlas" });
+                            else if (viewer === "archive")
+                                list.push({ text: qsTr("Browse Archive"), icon: "folder_zip", action: "openInAtlas" });
                             list.push({ text: qsTr("Open With..."), icon: "open_with", action: "openWith" });
                         }
 
@@ -361,7 +369,7 @@ MouseArea {
                         if (root.customActions && root.customActions.length > 0) {
                             for (let i = 0; i < root.customActions.length; ++i) {
                                 let ca = root.customActions[i];
-                                blankList.push({ text: ca.name, icon: ca.icon || "play_arrow", action: "custom:" + ca.id });
+                                blankList.push({ text: ca.name, icon: ca.icon || "play_arrow", themeIcon: ca.themeIcon === true, action: "custom:" + ca.id });
                             }
                         }
 
@@ -432,7 +440,7 @@ MouseArea {
             StateLayer {
                 id: itemHover
                 hoverEnabled: true
-                showHoverBackground: !Colours.tty
+                stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                 onContainsMouseChanged: {
                     if (modelData.hasSubmenu) {
                         if (containsMouse) {
@@ -476,10 +484,26 @@ MouseArea {
                     fontStyle: Tokens.font.icon.small
                 }
 
-                CachingIconImage {
+                // Sizes theme icons to the Material icons' box so labels line up;
+                // hidden items take no room in the row.
+                MaterialIcon {
+                    id: iconMeasure
+
+                    visible: false
+                    text: "folder"
+                    fontStyle: Tokens.font.icon.small
+                }
+
+                Item {
                     visible: modelData.themeIcon === true
-                    implicitSize: 18
-                    source: visible ? FileUtils.iconForName(modelData.icon, "application-x-executable") : ""
+                    implicitWidth: iconMeasure.implicitWidth
+                    implicitHeight: iconMeasure.implicitHeight
+
+                    CachingIconImage {
+                        anchors.centerIn: parent
+                        implicitSize: Math.round(iconMeasure.implicitHeight * 0.85)
+                        source: parent.visible ? FileUtils.iconForName(modelData.icon, "application-x-executable") : ""
+                    }
                 }
 
                 StyledText {
@@ -521,7 +545,7 @@ MouseArea {
             StateLayer {
                 id: subHover
                 hoverEnabled: true
-                showHoverBackground: !Colours.tty
+                stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                 onClicked: {
                     root.expanded = false;
                     root.submenuOpen = false;

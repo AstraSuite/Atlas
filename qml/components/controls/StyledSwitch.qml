@@ -1,21 +1,26 @@
+// Adapted from caelestia-shell (30089ef7, components/controls/StyledSwitch.qml), GPL-3.0-or-later.
+// Copyright (c) the caelestia-shell contributors; see THIRD_PARTY_NOTICES.md.
+//
+// Atlas addition: under TTY the switch is a checkbox in text, `[x]` or `[ ]`,
+// as KiiteShell draws its switches.
+
 import QtQuick
 import QtQuick.Shapes
 import QtQuick.Templates as T
-import "../"
 import atlas
+import ".."
 
 T.Switch {
     id: root
 
     property int cLayer: 1
-    property bool disabled: false
+    property bool disabled
 
     enabled: !disabled
 
     implicitWidth: implicitIndicatorWidth
     implicitHeight: implicitIndicatorHeight
 
-    // TTY: a checkbox in text, `[x]` or `[ ]`, as KiiteShell draws its switches
     indicator: StyledRect {
         radius: Tokens.rounding.full
         color: {
@@ -26,11 +31,12 @@ T.Switch {
             return root.checked ? Colours.palette.m3primary : Colours.palette.m3surfaceContainerHighest;
         }
 
-        implicitWidth: Colours.tty ? ttyMark.implicitWidth : implicitHeight * 1.75
-        implicitHeight: Colours.tty ? ttyMark.implicitHeight : 28
+        implicitWidth: Colours.tty ? ttyMark.implicitWidth : implicitHeight * 1.7
+        implicitHeight: Colours.tty ? ttyMark.implicitHeight : Tokens.font.body.medium.pointSize + Tokens.padding.small * 2
 
         StyledText {
             id: ttyMark
+
             visible: Colours.tty
             text: root.checked ? "[x]" : "[ ]"
             color: root.checked ? Colours.palette.m3primary : root.hovered ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3outline
@@ -38,14 +44,10 @@ T.Switch {
             font: Tokens.font.body.medium
         }
 
-        Behavior on color {
-            CAnim {}
-        }
-
         StyledRect {
-            id: thumbRect
             visible: !Colours.tty
-            readonly property real nonAnimWidth: root.pressed ? implicitHeight * 1.15 : implicitHeight
+
+            readonly property real nonAnimWidth: root.pressed ? implicitHeight * 1.2 : implicitHeight
 
             radius: Tokens.rounding.full
             color: {
@@ -54,34 +56,21 @@ T.Switch {
                 return root.checked ? Colours.palette.m3onPrimary : Colours.palette.m3outline;
             }
 
-            x: root.checked ? (parent.implicitWidth - nonAnimWidth - 3) : 3
+            x: root.checked ? parent.implicitWidth - nonAnimWidth - Tokens.padding.extraSmall / 2 : Tokens.padding.extraSmall / 2
             implicitWidth: nonAnimWidth
-            implicitHeight: parent.implicitHeight - 6
+            implicitHeight: parent.implicitHeight - Tokens.padding.extraSmall
             anchors.verticalCenter: parent.verticalCenter
-
-            Behavior on x {
-                Anim {
-                    type: Anim.FastSpatial
-                }
-            }
-            Behavior on implicitWidth {
-                Anim {
-                    type: Anim.FastSpatial
-                }
-            }
-            Behavior on color {
-                CAnim {}
-            }
 
             StyledRect {
                 anchors.fill: parent
                 radius: parent.radius
+
                 color: root.checked ? Colours.palette.m3primary : Colours.palette.m3onSurface
-                opacity: root.pressed ? 0.12 : (root.hovered ? 0.08 : 0.0)
+                opacity: root.pressed ? 0.1 : root.hovered ? 0.08 : 0
 
                 Behavior on opacity {
                     Anim {
-                        type: Anim.FastEffects
+                        type: Anim.DefaultEffects
                     }
                 }
             }
@@ -94,7 +83,7 @@ T.Switch {
                         return Qt.point(width * 0.2, height / 2);
                     if (root.checked)
                         return Qt.point(width * 0.15, height / 2);
-                    return Qt.point(width * 0.2, height * 0.2);
+                    return Qt.point(width * 0.15, height * 0.15);
                 }
                 property point end1: {
                     if (root.pressed) {
@@ -103,8 +92,8 @@ T.Switch {
                         return Qt.point(width * 0.8, height / 2);
                     }
                     if (root.checked)
-                        return Qt.point(width * 0.4, height * 0.72);
-                    return Qt.point(width * 0.8, height * 0.8);
+                        return Qt.point(width * 0.4, height * 0.7);
+                    return Qt.point(width * 0.85, height * 0.85);
                 }
                 property point start2: {
                     if (root.pressed) {
@@ -113,31 +102,32 @@ T.Switch {
                         return Qt.point(width * 0.2, height / 2);
                     }
                     if (root.checked)
-                        return Qt.point(width * 0.4, height * 0.72);
-                    return Qt.point(width * 0.2, height * 0.8);
+                        return Qt.point(width * 0.4, height * 0.7);
+                    return Qt.point(width * 0.15, height * 0.85);
                 }
                 property point end2: {
                     if (root.pressed)
                         return Qt.point(width * 0.8, height / 2);
                     if (root.checked)
-                        return Qt.point(width * 0.85, height * 0.25);
-                    return Qt.point(width * 0.8, height * 0.2);
+                        return Qt.point(width * 0.85, height * 0.2);
+                    return Qt.point(width * 0.85, height * 0.15);
                 }
 
                 anchors.centerIn: parent
-                width: 14
-                height: 14
+                width: height
+                height: parent.implicitHeight - Tokens.padding.medium
                 preferredRendererType: Shape.CurveRenderer
+                asynchronous: true
 
                 ShapePath {
-                    strokeWidth: 2
+                    strokeWidth: Tokens.font.body.large.pointSize * 0.15
                     strokeColor: {
                         if (root.disabled)
                             return root.checked ? Colours.palette.m3outline : Colours.palette.m3surfaceContainer;
                         return root.checked ? Colours.palette.m3primary : Colours.palette.m3surfaceContainerHighest;
                     }
                     fillColor: "transparent"
-                    capStyle: ShapePath.RoundCap
+                    capStyle: Tokens.rounding.scale === 0 ? ShapePath.SquareCap : ShapePath.RoundCap
 
                     startX: icon.start1.x
                     startY: icon.start1.y
@@ -161,28 +151,28 @@ T.Switch {
                 }
 
                 Behavior on start1 {
-                    PropertyAnimation {
-                        duration: Tokens.anim.durations.expressiveFastSpatial
-                        easing: Tokens.anim.expressiveFastSpatial
-                    }
+                    PropAnim {}
                 }
                 Behavior on end1 {
-                    PropertyAnimation {
-                        duration: Tokens.anim.durations.expressiveFastSpatial
-                        easing: Tokens.anim.expressiveFastSpatial
-                    }
+                    PropAnim {}
                 }
                 Behavior on start2 {
-                    PropertyAnimation {
-                        duration: Tokens.anim.durations.expressiveFastSpatial
-                        easing: Tokens.anim.expressiveFastSpatial
-                    }
+                    PropAnim {}
                 }
                 Behavior on end2 {
-                    PropertyAnimation {
-                        duration: Tokens.anim.durations.expressiveFastSpatial
-                        easing: Tokens.anim.expressiveFastSpatial
-                    }
+                    PropAnim {}
+                }
+            }
+
+            Behavior on x {
+                Anim {
+                    type: Anim.FastSpatial
+                }
+            }
+
+            Behavior on implicitWidth {
+                Anim {
+                    type: Anim.FastSpatial
                 }
             }
         }
@@ -192,5 +182,10 @@ T.Switch {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         enabled: false
+    }
+
+    component PropAnim: PropertyAnimation {
+        duration: Tokens.anim.durations.expressiveFastSpatial
+        easing: Tokens.anim.expressiveFastSpatial
     }
 }

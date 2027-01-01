@@ -94,10 +94,8 @@ Item {
                     opacity: root.checked ? 1.0 : 0.0
 
                     Behavior on scale {
-                        NumberAnimation {
-                            duration: 160
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 1.4
+                        Anim {
+                            type: Anim.FastSpatial
                         }
                     }
                     Behavior on opacity {

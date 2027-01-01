@@ -1,8 +1,13 @@
-import QtQuick
-import QtQuick.Effects
-import "../"
+pragma ComponentBehavior: Bound
 
-ListView {
+// Adapted from caelestia-shell (30089ef7, components/containers/VerticalFadeListView.qml), GPL-3.0-or-later.
+// Copyright (c) the caelestia-shell contributors; see THIRD_PARTY_NOTICES.md.
+
+import QtQuick
+import "../"
+import atlas
+
+StyledListView {
     id: root
 
     property real fadeAmount: 0.2
@@ -10,8 +15,9 @@ ListView {
     property real topFadeOpacity: fadeShouldBeActive(true) ? 0 : 1
     property real bottomFadeOpacity: fadeShouldBeActive(false) ? 0 : 1
 
-    function fadeShouldBeActive(isStart) {
-        if (contentHeight + topMargin + bottomMargin < height)
+    function fadeShouldBeActive(isStart: bool): bool {
+        // When content is smaller than flickable size, hide fade when rebound starts
+        if (contentHeight + topMargin + bottomMargin < height && rebound.running && ((isStart ? verticalOvershoot > 0 : verticalOvershoot < 0)))
             return false;
 
         if (isStart)
@@ -20,7 +26,6 @@ ListView {
     }
 
     flickableDirection: Flickable.VerticalFlick
-    flickDeceleration: 5000
     orientation: ListView.Vertical
 
     layer.enabled: true

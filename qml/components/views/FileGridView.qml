@@ -180,9 +180,47 @@ Item {
         view.forceActiveFocus();
     }
 
-    VerticalFadeGridView {
+    // caelestia-shell's FolderContents: a VerticalFadeFlickable holding a
+    // LazyGridView, whose springs move every file to its new cell when the
+    // column count changes (resizing the window) and fade files in and out.
+    VerticalFadeFlickable {
         id: view
         z: 1
+
+        // What GridView gave the rest of this file, on top of the lazy grid.
+        property int currentIndex: -1
+        readonly property Item currentItem: currentIndex >= 0 && grid.count >= 0 ? grid.itemAtIndex(currentIndex) : null
+        readonly property int columns: Math.max(1, grid.resolvedColumns)
+        readonly property int count: root.model ? root.model.count : 0
+
+        function moveCurrentIndexLeft(): void {
+            currentIndex = Math.max(0, currentIndex - 1);
+        }
+        function moveCurrentIndexRight(): void {
+            currentIndex = Math.min(count - 1, currentIndex + 1);
+        }
+        function moveCurrentIndexUp(): void {
+            if (currentIndex - columns >= 0)
+                currentIndex -= columns;
+        }
+        function moveCurrentIndexDown(): void {
+            if (currentIndex + columns < count)
+                currentIndex += columns;
+            else if (Math.floor(currentIndex / columns) < Math.floor((count - 1) / columns))
+                currentIndex = count - 1;
+        }
+        // Scrolls just enough to show the cell (GridView.Contain).
+        function positionViewAtIndex(index: int, mode: int): void {
+            if (index < 0)
+                return;
+            const top = Math.floor(index / columns) * cellHeight;
+            const limit = Math.max(0, contentHeight - height);
+            if (top < contentY)
+                contentY = Math.max(0, top);
+            else if (top + cellHeight > contentY + height)
+                contentY = Math.min(limit, top + cellHeight - height);
+        }
+
 
         anchors.fill: parent
         anchors.margins: Tokens.padding.extraSmall + Tokens.padding.medium
@@ -191,16 +229,17 @@ Item {
         rightMargin: Tokens.padding.extraSmall + Tokens.padding.medium
 
         // Exact uniform cell dimensions
-        cellWidth: Math.max(144, root.zoomSize + 48)
-        cellHeight: root.iconPadding * 2 + root.zoomSize + root.labelHeight + 12
+        property real cellWidth: Math.max(144, root.zoomSize + 48)
+        property real cellHeight: root.iconPadding * 2 + root.zoomSize + root.labelHeight + 12
+
+        contentWidth: width - rightMargin
+        contentHeight: grid.implicitHeight
 
         clip: true
         focus: true
-        currentIndex: -1
         interactive: false
         boundsBehavior: Flickable.DragAndOvershootBounds
         maximumFlickVelocity: 5000
-        flickDeceleration: 5000
 
         WheelHandler {
             target: view
@@ -219,24 +258,38 @@ Item {
             }
         }
 
-        displaced: Transition {
-            NumberAnimation {
-                properties: "x,y"
-                duration: Tokens.anim.durations.expressiveFastSpatial
-                easing: Tokens.anim.expressiveFastSpatial
-            }
-        }
-        move: Transition {
-            NumberAnimation {
-                properties: "x,y"
-                duration: Tokens.anim.durations.expressiveFastSpatial
-                easing: Tokens.anim.expressiveFastSpatial
-            }
-        }
-
         Component.onCompleted: view.forceActiveFocus()
 
+        // caelestia's FolderContents fades the view out and back in when the
+        // folder changes. Atlas's model switches at once, so the new folder
+        // fades in from the quick dip.
+        SequentialAnimation {
+            id: folderFade
+
+            Anim {
+                target: view
+                property: "opacity"
+                to: 0
+                type: Anim.FastEffects
+            }
+            Anim {
+                target: view
+                property: "opacity"
+                to: 1
+                type: Anim.DefaultEffects
+            }
+        }
+
+        Connections {
+            target: root.model
+            function onPathChanged() {
+                folderFade.restart();
+            }
+        }
+
         onCurrentIndexChanged: {
+            // GridView kept its current item in view; do the same.
+            Qt.callLater(() => view.positionViewAtIndex(view.currentIndex, 0));
             if (currentIndex >= 0 && currentIndex < (root.model ? root.model.count : 0)) {
                 let entry = root.model.get(currentIndex);
                 if (entry && root.selectedPaths.length <= 1) {
@@ -247,6 +300,9 @@ Item {
         }
 
         Keys.onEscapePressed: {
+            // An open search closes first; the selection clears on the next Esc.
+            if (typeof floatingDismiss !== "undefined" && floatingDismiss.dismissOne())
+                return;
             currentIndex = -1;
             root.selectedPaths = [];
         }
@@ -336,14 +392,14 @@ Item {
                     event.accepted = true;
                     return;
                 } else if (event.key === Qt.Key_Slash) {
-                    if (typeof navBar !== "undefined" && navBar) {
-                        navBar.openSearch("");
+                    if (typeof footerSearch !== "undefined" && footerSearch) {
+                        footerSearch.open("");
                     }
                     event.accepted = true;
                     return;
                 } else if (event.key === Qt.Key_Backspace) {
-                    if (root.model && root.model.isSearching && typeof navBar !== "undefined" && navBar) {
-                        navBar.closeSearch();
+                    if (root.model && root.model.isSearching && typeof footerSearch !== "undefined" && footerSearch) {
+                        footerSearch.close();
                         event.accepted = true;
                         return;
                     }
@@ -358,7 +414,11 @@ Item {
                 let ch = event.text;
                 let code = ch.charCodeAt(0);
                 if (code >= 32 && ch !== ' ') {
-                    root.handleTypeAhead(ch);
+                    // Typing filters the folder, as in caelestia-shell\'s file dialog.
+                    if (typeof footerSearch !== "undefined" && footerSearch)
+                        footerSearch.open(ch);
+                    else
+                        root.handleTypeAhead(ch);
                     event.accepted = true;
                     return;
                 }
@@ -369,351 +429,378 @@ Item {
             flickable: view
         }
 
-        model: root.model
+        LazyGridView {
+            id: grid
 
-        delegate: Item {
-            id: delegateContainer
+            anchors.left: parent.left
+            anchors.right: parent.right
+            implicitHeight: contentHeight
 
-            required property int index
-            required property var modelData
+            cellWidth: view.cellWidth
+            removeDuration: Tokens.anim.durations.expressiveDefaultEffects
 
-            width: view.cellWidth
-            height: view.cellHeight
+            useCustomViewport: true
+            viewport: Qt.rect(0, view.contentY, width, view.height)
 
-            readonly property bool isSelected: root.isSelected(modelData.path)
-            // Reactive Cut state: updates instantly on clipboard change
-            readonly property bool isCut: FileOperations.isCutOperation && FileOperations.clipboardFiles.indexOf(modelData.path) !== -1
-            // Reactive Drag state: indicates items currently in flight
-            readonly property bool isDragged: FileOperations.activeDragFiles.indexOf(modelData.path) !== -1
-            // Unhidden hidden files visual distinction
-            readonly property bool isHidden: delegateContainer.modelData ? (delegateContainer.modelData.isHidden || delegateContainer.modelData.name.startsWith('.')) : false
+            model: root.model
 
-            // Drop Area for Folders
-            DropArea {
-                id: folderDropArea
-                anchors.fill: parent
-                z: 1
-                enabled: delegateContainer.modelData ? delegateContainer.modelData.isDir : false
-
-                onDropped: drop => {
-                    if (drop.hasUrls) {
-                        let urls = [];
-                        for (let i = 0; i < drop.urls.length; ++i) {
-                            urls.push(FileUtils.toLocalFile(drop.urls[i]));
-                        }
-                        let destDir = delegateContainer.modelData.path;
-                        let filtered = urls.filter(u => u !== destDir);
-                        if (filtered.length > 0) {
-                            let globalPos = mapToItem(null, drop.x, drop.y);
-                            let mods = FileUtils.queryKeyboardModifiers();
-                            if (mods & Qt.ShiftModifier && mods & Qt.ControlModifier) {
-                                for (let i = 0; i < filtered.length; ++i) {
-                                    let linkName = filtered[i].substring(filtered[i].lastIndexOf('/') + 1);
-                                    FileOperations.createSymlink(filtered[i], destDir + "/" + linkName);
-                                }
-                            } else if (mods & Qt.ShiftModifier) {
-                                FileOperations.moveFiles(filtered, destDir);
-                            } else if (mods & Qt.ControlModifier) {
-                                FileOperations.copyFiles(filtered, destDir);
-                            } else {
-                                root.filesDropped(filtered, destDir, globalPos.x, globalPos.y);
-                            }
-                            drop.accept();
-                        }
-                    }
-                }
+            FrameAnimation {
+                running: grid.animating
+                onTriggered: grid.step(frameTime)
             }
 
-            // Uniform Card Highlight Size
-            StyledRect {
-                id: itemCard
-                anchors.centerIn: parent
-                width: parent.width - 8
-                height: parent.height - 8
+            delegate: Item {
+                id: delegateContainer
 
-                radius: Tokens.rounding.large
-                color: folderDropArea.containsDrag
-                    ? Colours.palette.m3primaryContainer
-                    : (delegateContainer.isSelected ? Colours.palette.m3secondaryContainer : (itemHover.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)))
+                required property int index
+                required property var modelData
 
-                clip: true
+                width: view.cellWidth
+                implicitHeight: view.cellHeight
 
-                // Cut & Hidden & Dragging Files Indication: Darkened / Ghosted Opacity
-                opacity: delegateContainer.isDragged ? 0.35 : (delegateContainer.isCut ? 0.38 : (delegateContainer.isHidden && !AppController.opaqueHidden ? 0.58 : 1.0))
+                opacity: LazyGridView.adding || LazyGridView.removing ? 0 : 1
 
                 Behavior on opacity {
                     Anim {
-                        type: Anim.FastEffects
+                        type: Anim.DefaultEffects
                     }
                 }
 
-                // Pop in animation on folder entry / reload and grow animation when hovered during drag
-                scale: folderDropArea.containsDrag ? 1.08 : 1.0
-                Component.onCompleted: popInAnim.start()
+                readonly property bool isSelected: root.isSelected(modelData.path)
+                // Reactive Cut state: updates instantly on clipboard change
+                readonly property bool isCut: FileOperations.isCutOperation && FileOperations.clipboardFiles.indexOf(modelData.path) !== -1
+                // Reactive Drag state: indicates items currently in flight
+                readonly property bool isDragged: FileOperations.activeDragFiles.indexOf(modelData.path) !== -1
+                // Unhidden hidden files visual distinction
+                readonly property bool isHidden: delegateContainer.modelData ? (delegateContainer.modelData.isHidden || delegateContainer.modelData.name.startsWith('.')) : false
 
-                Behavior on scale {
-                    enabled: !popInAnim.running && !modifiedBounceAnim.running
-                    Anim { type: Anim.FastEffects }
-                }
-
-                ParallelAnimation {
-                    id: popInAnim
-                    NumberAnimation {
-                        target: itemCard
-                        property: "scale"
-                        from: 0.6
-                        to: 1.0
-                        duration: 250
-                        easing.type: Easing.OutBack
-                        easing.overshoot: 1.3
-                    }
-                }
-
-                Connections {
-                    target: root.model
-                    function onFileModified(modifiedPath) {
-                        if (delegateContainer.modelData && delegateContainer.modelData.path === modifiedPath) {
-                            modifiedBounceAnim.restart();
-                        }
-                    }
-                }
-
-                SequentialAnimation {
-                    id: modifiedBounceAnim
-                    NumberAnimation {
-                        target: itemCard
-                        property: "scale"
-                        to: 1.14
-                        duration: 130
-                        easing.type: Easing.OutQuad
-                    }
-                    NumberAnimation {
-                        target: itemCard
-                        property: "scale"
-                        to: 1.0
-                        duration: 220
-                        easing.type: Easing.OutBack
-                        easing.overshoot: 1.4
-                    }
-                }
-
-
-                MouseArea {
-                    id: itemHover
+                // Drop Area for Folders
+                DropArea {
+                    id: folderDropArea
                     anchors.fill: parent
-                    hoverEnabled: true
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.ExtraButton1 | Qt.ExtraButton2
+                    z: 1
+                    enabled: delegateContainer.modelData ? delegateContainer.modelData.isDir : false
 
-                    property real pressX: 0
-                    property real pressY: 0
-                    property bool isDragging: false
-                    property bool forwarding: false
-
-                    onPressed: mouse => {
-                        root.notifyFocus();
-
-                        if (mouse.button === Qt.MiddleButton) {
-
-                            mouse.accepted = true;
-
-                            return;
-
-                        }
-                        pressX = mouse.x;
-                        pressY = mouse.y;
-                        isDragging = false;
-                        forwarding = false;
-                        // An unselected item hands its drag over to the view so
-                        // the view keeps scrolling or rubber-band selecting even
-                        // when the gesture starts over an item. A selected item
-                        // keeps the gesture so it can be dragged away.
-                        if (!root.isSelected(delegateContainer.modelData.path)) {
-                            const p = mapToItem(dragSelectArea, mouse.x, mouse.y);
-                            if (dragSelectArea.insideContent(p.x, p.y)) {
-                                dragSelectArea.beginGesture(p.x, p.y);
-                                forwarding = true;
+                    onDropped: drop => {
+                        if (drop.hasUrls) {
+                            let urls = [];
+                            for (let i = 0; i < drop.urls.length; ++i) {
+                                urls.push(FileUtils.toLocalFile(drop.urls[i]));
                             }
-                        }
-                    }
-
-                    onPositionChanged: mouse => {
-                        if (forwarding) {
-                            const p = mapToItem(dragSelectArea, mouse.x, mouse.y);
-                            dragSelectArea.updateGesture(p.x, p.y, mouse.buttons, mouse.modifiers);
-                            return;
-                        }
-                        if (dragSelectArea.isSelecting) return;
-                        if (mouse.buttons & Qt.LeftButton) {
-                            let dx = mouse.x - pressX;
-                            let dy = mouse.y - pressY;
-                            if (!isDragging && (dx * dx + dy * dy) > 64) {
-                                isDragging = true;
-                                let paths = root.isSelected(delegateContainer.modelData.path) ? root.selectedPaths : [delegateContainer.modelData.path];
-                                FileOperations.startNativeDrag(paths, itemCard.width, itemCard.height, root.zoomSize);
-                            }
-                        }
-                    }
-
-                    onReleased: mouse => {
-                        if (forwarding) {
-                            dragSelectArea.endGesture();
-                            forwarding = false;
-                        }
-                    }
-
-                    onContainsMouseChanged: {
-                        if (containsMouse && AppController.singleClick && !isDragging && !dragSelectArea.isSelecting) {
-                            root.selectSingle(delegateContainer.modelData.path, delegateContainer.index);
-                        }
-                    }
-
-                    onClicked: mouse => {
-                        root.notifyFocus();
-                        if (mouse.button === Qt.MiddleButton) {
-                            if (modelData && modelData.isDir)
-                                root.openItemInNewTab(modelData);
-                            return;
-                        }
-                        if (isDragging || dragSelectArea.isSelecting) return;
-                        if (dragSelectArea.wasSelecting || dragSelectArea.wasScrolling) {
-                            dragSelectArea.wasSelecting = false;
-                            dragSelectArea.wasScrolling = false;
-                            return;
-                        }
-                        if (mouse.button === Qt.BackButton || mouse.button === Qt.ExtraButton1) {
-                            if (root.activeTab && root.activeTab.canGoBack) root.activeTab.goBack();
-                        } else if (mouse.button === Qt.ForwardButton || mouse.button === Qt.ExtraButton2) {
-                            if (root.activeTab && root.activeTab.canGoForward) root.activeTab.goForward();
-                        } else if (mouse.button === Qt.RightButton) {
-                            if (!root.isSelected(delegateContainer.modelData.path)) {
-                                root.selectSingle(delegateContainer.modelData.path, delegateContainer.index);
-                            }
-                            let globalPos = mapToItem(null, mouse.x, mouse.y);
-                            root.itemContextMenu(delegateContainer.modelData, globalPos.x, globalPos.y);
-                        } else {
-                            if (mouse.modifiers & Qt.ShiftModifier) {
-                                root.selectRange(delegateContainer.index);
-                            } else if (mouse.modifiers & Qt.ControlModifier) {
-                                root.toggleSelection(delegateContainer.modelData.path);
-                                root.anchorIndex = delegateContainer.index;
-                            } else {
-                                if (AppController.singleClick) {
-                                    root.openItem(delegateContainer.modelData);
+                            let destDir = delegateContainer.modelData.path;
+                            let filtered = urls.filter(u => u !== destDir);
+                            if (filtered.length > 0) {
+                                let globalPos = mapToItem(null, drop.x, drop.y);
+                                let mods = FileUtils.queryKeyboardModifiers();
+                                if (mods & Qt.ShiftModifier && mods & Qt.ControlModifier) {
+                                    for (let i = 0; i < filtered.length; ++i) {
+                                        let linkName = filtered[i].substring(filtered[i].lastIndexOf('/') + 1);
+                                        FileOperations.createSymlink(filtered[i], destDir + "/" + linkName);
+                                    }
+                                } else if (mods & Qt.ShiftModifier) {
+                                    FileOperations.moveFiles(filtered, destDir);
+                                } else if (mods & Qt.ControlModifier) {
+                                    FileOperations.copyFiles(filtered, destDir);
                                 } else {
-                                    root.selectSingle(delegateContainer.modelData.path, delegateContainer.index);
+                                    root.filesDropped(filtered, destDir, globalPos.x, globalPos.y);
                                 }
+                                drop.accept();
                             }
                         }
                     }
+                }
 
-                    onDoubleClicked: mouse => {
-                        root.notifyFocus();
-                        if (mouse.button === Qt.LeftButton && !AppController.singleClick) {
-                            root.openItem(delegateContainer.modelData);
+                // Uniform Card Highlight Size
+                // caelestia-shell's FileEntry: the selection is a
+                // primaryContainer card that grows out to the cell's edges.
+                StyledRect {
+                    id: selectionCard
+                    anchors.fill: parent
+                    anchors.margins: delegateContainer.isSelected || folderDropArea.containsDrag ? 0 : Tokens.padding.medium
+                    radius: Tokens.rounding.largeIncreased
+                    color: Qt.alpha(folderDropArea.containsDrag ? Colours.palette.m3tertiaryContainer : Colours.palette.m3primaryContainer, delegateContainer.isSelected || folderDropArea.containsDrag ? 1 : 0)
+
+                    Behavior on anchors.margins {
+                        Anim {
+                            type: Anim.DefaultEffects
                         }
                     }
                 }
 
                 Item {
-                    id: iconContainer
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.top: parent.top
-                    anchors.topMargin: root.iconPadding
-                    width: root.zoomSize
-                    height: root.zoomSize
+                    id: itemCard
+                    anchors.fill: parent
 
-                    CachingIconImage {
-                        id: icon
-                        anchors.fill: parent
-                        implicitSize: root.zoomSize
+                    readonly property real radius: Tokens.rounding.largeIncreased
 
-                        source: {
-                            const file = delegateContainer.modelData;
-                            if (!file) return "";
-                            if (file.hasThumbnail) {
-                                let t = file.lastModified ? file.lastModified.getTime() : file.size;
-                                return "image://thumb/" + file.path + "?t=" + t;
-                            } else {
-                                return FileUtils.iconForFile(file.name, file.isDir, file.mimeType);
+                    // Cut and dragged files are ghosted; hidden ones fade
+                    // their icon only, as caelestia does.
+                    opacity: delegateContainer.isDragged ? 0.35 : (delegateContainer.isCut ? 0.38 : 1.0)
+
+                    Behavior on opacity {
+                        Anim {
+                            type: Anim.FastEffects
+                        }
+                    }
+
+                    // Grow when a drag hovers a folder.
+                    scale: folderDropArea.containsDrag ? 1.08 : 1.0
+
+                    Behavior on scale {
+                        enabled: !modifiedBounceAnim.running
+                        Anim { type: Anim.FastEffects }
+                    }
+
+                    Connections {
+                        target: root.model
+                        function onFileModified(modifiedPath) {
+                            if (delegateContainer.modelData && delegateContainer.modelData.path === modifiedPath) {
+                                modifiedBounceAnim.restart();
                             }
                         }
                     }
 
-                    // Lock Indicator Badge
-                    StyledRect {
+                    SequentialAnimation {
+                        id: modifiedBounceAnim
+                        Anim {
+                            target: itemCard
+                            property: "scale"
+                            to: 1.14
+                            type: Anim.FastEffects
+                        }
+                        Anim {
+                            target: itemCard
+                            property: "scale"
+                            to: 1.0
+                            type: Anim.FastSpatial
+                        }
+                    }
+
+
+                    // caelestia's StateLayer is the file's hover, ripple and
+                    // click area.
+                    StateLayer {
+                        id: itemHover
+                        anchors.fill: parent
+                        radius: itemCard.radius
+                        color: delegateContainer.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                        stateOpacity: Colours.tty ? 0 : (containsMouse ? 0.08 : 0)
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.ExtraButton1 | Qt.ExtraButton2
+
+                        property real pressX: 0
+                        property real pressY: 0
+                        property bool isDragging: false
+                        property bool forwarding: false
+
+                        onPressed: mouse => {
+                            root.notifyFocus();
+
+                            if (mouse.button === Qt.MiddleButton) {
+
+                                mouse.accepted = true;
+
+                                return;
+
+                            }
+                            pressX = mouse.x;
+                            pressY = mouse.y;
+                            isDragging = false;
+                            forwarding = false;
+                            // An unselected item hands its drag over to the view so
+                            // the view keeps scrolling or rubber-band selecting even
+                            // when the gesture starts over an item. A selected item
+                            // keeps the gesture so it can be dragged away.
+                            if (!root.isSelected(delegateContainer.modelData.path)) {
+                                const p = mapToItem(dragSelectArea, mouse.x, mouse.y);
+                                if (dragSelectArea.insideContent(p.x, p.y)) {
+                                    dragSelectArea.beginGesture(p.x, p.y);
+                                    forwarding = true;
+                                }
+                            }
+                        }
+
+                        onPositionChanged: mouse => {
+                            if (forwarding) {
+                                const p = mapToItem(dragSelectArea, mouse.x, mouse.y);
+                                dragSelectArea.updateGesture(p.x, p.y, mouse.buttons, mouse.modifiers);
+                                return;
+                            }
+                            if (dragSelectArea.isSelecting) return;
+                            if (mouse.buttons & Qt.LeftButton) {
+                                let dx = mouse.x - pressX;
+                                let dy = mouse.y - pressY;
+                                if (!isDragging && (dx * dx + dy * dy) > 64) {
+                                    isDragging = true;
+                                    let paths = root.isSelected(delegateContainer.modelData.path) ? root.selectedPaths : [delegateContainer.modelData.path];
+                                    FileOperations.startNativeDrag(paths, itemCard.width, itemCard.height, root.zoomSize);
+                                }
+                            }
+                        }
+
+                        onReleased: mouse => {
+                            if (forwarding) {
+                                dragSelectArea.endGesture();
+                                forwarding = false;
+                            }
+                        }
+
+                        onContainsMouseChanged: {
+                            if (containsMouse && AppController.singleClick && !isDragging && !dragSelectArea.isSelecting) {
+                                root.selectSingle(delegateContainer.modelData.path, delegateContainer.index);
+                            }
+                        }
+
+                        onClicked: mouse => {
+                            root.notifyFocus();
+                            if (mouse.button === Qt.MiddleButton) {
+                                if (modelData && modelData.isDir)
+                                    root.openItemInNewTab(modelData);
+                                return;
+                            }
+                            if (isDragging || dragSelectArea.isSelecting) return;
+                            if (dragSelectArea.wasSelecting || dragSelectArea.wasScrolling) {
+                                dragSelectArea.wasSelecting = false;
+                                dragSelectArea.wasScrolling = false;
+                                return;
+                            }
+                            if (mouse.button === Qt.BackButton || mouse.button === Qt.ExtraButton1) {
+                                if (root.activeTab && root.activeTab.canGoBack) root.activeTab.goBack();
+                            } else if (mouse.button === Qt.ForwardButton || mouse.button === Qt.ExtraButton2) {
+                                if (root.activeTab && root.activeTab.canGoForward) root.activeTab.goForward();
+                            } else if (mouse.button === Qt.RightButton) {
+                                if (!root.isSelected(delegateContainer.modelData.path)) {
+                                    root.selectSingle(delegateContainer.modelData.path, delegateContainer.index);
+                                }
+                                let globalPos = mapToItem(null, mouse.x, mouse.y);
+                                root.itemContextMenu(delegateContainer.modelData, globalPos.x, globalPos.y);
+                            } else {
+                                if (mouse.modifiers & Qt.ShiftModifier) {
+                                    root.selectRange(delegateContainer.index);
+                                } else if (mouse.modifiers & Qt.ControlModifier) {
+                                    root.toggleSelection(delegateContainer.modelData.path);
+                                    root.anchorIndex = delegateContainer.index;
+                                } else {
+                                    if (AppController.singleClick) {
+                                        root.openItem(delegateContainer.modelData);
+                                    } else {
+                                        root.selectSingle(delegateContainer.modelData.path, delegateContainer.index);
+                                    }
+                                }
+                            }
+                        }
+
+                        onDoubleClicked: mouse => {
+                            root.notifyFocus();
+                            if (mouse.button === Qt.LeftButton && !AppController.singleClick) {
+                                root.openItem(delegateContainer.modelData);
+                            }
+                        }
+                    }
+
+                    Item {
+                        id: iconContainer
+                        anchors.horizontalCenter: parent.horizontalCenter
                         anchors.top: parent.top
+                        anchors.topMargin: root.iconPadding
+                        width: root.zoomSize
+                        height: root.zoomSize
+
+                        CachingIconImage {
+                            id: icon
+                            anchors.fill: parent
+                            implicitSize: root.zoomSize
+                            opacity: delegateContainer.isHidden && !AppController.opaqueHidden ? 0.5 : 1
+
+                            source: {
+                                const file = delegateContainer.modelData;
+                                if (!file) return "";
+                                if (file.hasThumbnail) {
+                                    let t = file.lastModified ? file.lastModified.getTime() : file.size;
+                                    return "image://thumb/" + file.path + "?t=" + t;
+                                } else {
+                                    return file.iconSource;
+                                }
+                            }
+                        }
+
+                        // Lock Indicator Badge
+                        StyledRect {
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            implicitWidth: 20
+                            implicitHeight: 20
+                            radius: Tokens.rounding.full
+                            color: Qt.alpha(Colours.palette.m3surface, 0.9)
+                            visible: delegateContainer.modelData ? delegateContainer.modelData.isReadOnly : false
+                            z: 5
+
+                            MaterialIcon {
+                                anchors.centerIn: parent
+                                text: "lock"
+                                fontStyle: Tokens.font.icon.small
+                                color: Colours.palette.m3error
+                            }
+                        }
+
+                        // Symlink Indicator Badge
+                        StyledRect {
+                            anchors.bottom: parent.bottom
+                            anchors.right: parent.right
+                            implicitWidth: 20
+                            implicitHeight: 20
+                            radius: Tokens.rounding.full
+                            color: Qt.alpha(Colours.palette.m3surface, 0.9)
+                            visible: delegateContainer.modelData ? delegateContainer.modelData.isSymLink : false
+                            z: 5
+
+                            MaterialIcon {
+                                anchors.centerIn: parent
+                                text: "link"
+                                fontStyle: Tokens.font.icon.small
+                                color: Colours.palette.m3primary
+                            }
+                        }
+                    }
+
+                    StyledText {
+                        id: name
+
+                        anchors.top: iconContainer.bottom
                         anchors.left: parent.left
-                        implicitWidth: 20
-                        implicitHeight: 20
-                        radius: Tokens.rounding.full
-                        color: Qt.alpha(Colours.palette.m3surface, 0.9)
-                        visible: delegateContainer.modelData ? delegateContainer.modelData.isReadOnly : false
-                        z: 5
-
-                        MaterialIcon {
-                            anchors.centerIn: parent
-                            text: "lock"
-                            fontStyle: Tokens.font.icon.small
-                            color: Colours.palette.m3error
-                        }
-                    }
-
-                    // Symlink Indicator Badge
-                    StyledRect {
-                        anchors.bottom: parent.bottom
                         anchors.right: parent.right
-                        implicitWidth: 20
-                        implicitHeight: 20
-                        radius: Tokens.rounding.full
-                        color: Qt.alpha(Colours.palette.m3surface, 0.9)
-                        visible: delegateContainer.modelData ? delegateContainer.modelData.isSymLink : false
-                        z: 5
+                        anchors.bottom: parent.bottom
+                        anchors.topMargin: 4
+                        anchors.leftMargin: 4
+                        anchors.rightMargin: 4
+                        anchors.bottomMargin: root.iconPadding
 
-                        MaterialIcon {
-                            anchors.centerIn: parent
-                            text: "link"
-                            fontStyle: Tokens.font.icon.small
-                            color: Colours.palette.m3primary
+                        readonly property string fullName: delegateContainer.modelData ? delegateContainer.modelData.name : ""
+                        readonly property int maxLines: root.labelLines
+
+                        // Measured imperatively: a binding would read back the
+                        // measuring label it writes to and loop.
+                        function relabel() {
+                            text = FileNameHelper.elideWrappedFileName(fullName, labelMeasure, width, maxLines);
                         }
+
+                        text: fullName
+                        color: delegateContainer.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                        font: Tokens.font.body.small
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignTop
+                        elide: Text.ElideRight
+                        maximumLineCount: maxLines
+                        wrapMode: Text.Wrap
+
+                        onFullNameChanged: relabel()
+                        onWidthChanged: relabel()
+                        onMaxLinesChanged: relabel()
+                        Component.onCompleted: Qt.callLater(relabel)
                     }
-                }
-
-                StyledText {
-                    id: name
-
-                    anchors.top: iconContainer.bottom
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.topMargin: 4
-                    anchors.leftMargin: 4
-                    anchors.rightMargin: 4
-                    anchors.bottomMargin: root.iconPadding
-
-                    readonly property string fullName: delegateContainer.modelData ? delegateContainer.modelData.name : ""
-                    readonly property int maxLines: root.labelLines
-
-                    // Measured imperatively: a binding would read back the
-                    // measuring label it writes to and loop.
-                    function relabel() {
-                        text = FileNameHelper.elideWrappedFileName(fullName, labelMeasure, width, maxLines);
-                    }
-
-                    text: fullName
-                    color: delegateContainer.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
-                    font: Tokens.font.body.small
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignTop
-                    elide: Text.ElideRight
-                    maximumLineCount: maxLines
-                    wrapMode: Text.Wrap
-
-                    onFullNameChanged: relabel()
-                    onWidthChanged: relabel()
-                    onMaxLinesChanged: relabel()
-                    Component.onCompleted: Qt.callLater(relabel)
                 }
             }
+
         }
     }
 

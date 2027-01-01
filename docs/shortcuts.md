@@ -7,12 +7,12 @@ add an action.
 ## How it fits together
 
 ```
-ShortcutManager (Rust)         AppShortcut (QML)               main.qml
+ShortcutManager (C++)          AppShortcut (QML)               main.qml
   id → default keys      ──▶     actionId: "edit.paste"   ──▶    onActivated: paste…
   + user overrides               sequences from bindings
 ```
 
-- `src/bridge/shortcutmanager.rs` holds the registry: for every action a stable id, label,
+- `src/app/shortcutmanager.cpp` holds the registry: for every action a stable id, label,
   description, category, Material Symbols icon and default key sequences. The order of
   `ACTIONS` is the order of the settings page.
 - `qml/components/AppShortcut.qml` wraps a Qt `Shortcut` with
@@ -63,7 +63,7 @@ every user who hasn't customised that action.
 Some keys are handled inside a component rather than as application shortcuts, because
 they must not fire while a text field has focus or only make sense in one place:
 
-- In the file views: arrows and Vim motions, `Enter`, `Backspace`, `/` and type-ahead.
+- In the file views: arrows and Vim motions, `Enter`, `Backspace`, `/`, and any printable key, which opens the search.
   See [Navigation](navigation.md#keys-inside-a-view).
 - In the address and search fields: `Tab`, `Enter`, `Esc`, the arrows.
 - In modals and overlays: the media viewer, the drop action menu, the runner game and the
@@ -71,7 +71,7 @@ they must not fire while a text field has focus or only make sense in one place:
 
 ## Adding an action
 
-1. Add an entry to `ACTIONS` in `src/bridge/shortcutmanager.rs`, in the category
+1. Add an `Action` entry to the registry in `src/app/shortcutmanager.cpp`, in the category
    it belongs to. Ids are `<category>.<camelCase>` and must never change once released,
    since saved overrides refer to them.
 2. Add an `AppShortcut` to `qml/main.qml` with that `actionId` and the behaviour in

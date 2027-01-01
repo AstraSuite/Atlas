@@ -158,60 +158,34 @@ MouseArea {
     }
 
     // Navigation Arrow Buttons
-    StyledRect {
+    IconButton {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         anchors.leftMargin: Tokens.padding.medium
-        implicitWidth: 44
-        implicitHeight: 44
-        radius: Tokens.rounding.full
-        color: leftBtnHover.containsMouse ? Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.8) : Qt.alpha(Colours.palette.m3surfaceContainer, 0.4)
         visible: root.mediaList.length > 1 && root.showControls
         opacity: root.showControls ? 1.0 : 0.0
         Behavior on opacity { Anim { type: Anim.FastEffects } }
 
-        MaterialIcon {
-            anchors.centerIn: parent
-            text: "chevron_left"
-            fontStyle: Tokens.font.icon.medium
-            color: Colours.palette.m3onSurface
-        }
-
-        MouseArea {
-            id: leftBtnHover
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.showPrevious()
-        }
+        type: IconButton.Tonal
+        isRound: true
+        padding: Tokens.padding.medium
+        icon: "chevron_left"
+        onClicked: root.showPrevious()
     }
 
-    StyledRect {
+    IconButton {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         anchors.rightMargin: Tokens.padding.medium
-        implicitWidth: 44
-        implicitHeight: 44
-        radius: Tokens.rounding.full
-        color: rightBtnHover.containsMouse ? Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.8) : Qt.alpha(Colours.palette.m3surfaceContainer, 0.4)
         visible: root.mediaList.length > 1 && root.showControls
         opacity: root.showControls ? 1.0 : 0.0
         Behavior on opacity { Anim { type: Anim.FastEffects } }
 
-        MaterialIcon {
-            anchors.centerIn: parent
-            text: "chevron_right"
-            fontStyle: Tokens.font.icon.medium
-            color: Colours.palette.m3onSurface
-        }
-
-        MouseArea {
-            id: rightBtnHover
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.showNext()
-        }
+        type: IconButton.Tonal
+        isRound: true
+        padding: Tokens.padding.medium
+        icon: "chevron_right"
+        onClicked: root.showNext()
     }
 
     // Top Header Bar
@@ -231,26 +205,16 @@ MouseArea {
             anchors.rightMargin: Tokens.padding.medium
             spacing: Tokens.spacing.medium
 
-            StyledRect {
+            IconButton {
+                id: closeHover
+
                 implicitWidth: 36
                 implicitHeight: 36
-                radius: Tokens.rounding.full
-                color: closeHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "arrow_back"
-                    color: Colours.palette.m3onSurface
-                    fontStyle: Tokens.font.icon.medium
-                }
-
-                MouseArea {
-                    id: closeHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.expanded = false
-                }
+                type: IconButton.Text
+                isRound: true
+                icon: "arrow_back"
+                font: Tokens.font.icon.medium
+                onClicked: root.expanded = false
             }
 
             ColumnLayout {
@@ -278,134 +242,80 @@ MouseArea {
                 visible: root.isImage
                 spacing: Tokens.spacing.extraSmall
 
-                StyledRect {
+                IconButton {
+                    id: zoomInHover
+
                     implicitWidth: 36
                     implicitHeight: 36
-                    radius: Tokens.rounding.full
-                    color: zoomInHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: "zoom_in"
-                        color: Colours.palette.m3onSurface
-                        fontStyle: Tokens.font.icon.small
-                    }
-                    MouseArea {
-                        id: zoomInHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: imageViewer.zoomIn()
-                    }
+                    type: IconButton.Text
+                    isRound: true
+                    icon: "zoom_in"
+                    font: Tokens.font.icon.small
+                    onClicked: imageViewer.zoomIn()
                 }
 
-                StyledRect {
+                IconButton {
+                    id: zoomOutHover
+
                     implicitWidth: 36
                     implicitHeight: 36
-                    radius: Tokens.rounding.full
-                    color: zoomOutHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: "zoom_out"
-                        color: Colours.palette.m3onSurface
-                        fontStyle: Tokens.font.icon.small
-                    }
-                    MouseArea {
-                        id: zoomOutHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: imageViewer.zoomOut()
-                    }
+                    type: IconButton.Text
+                    isRound: true
+                    icon: "zoom_out"
+                    font: Tokens.font.icon.small
+                    onClicked: imageViewer.zoomOut()
                 }
 
-                StyledRect {
+                IconButton {
+                    id: resetZoomHover
+
                     implicitWidth: 36
                     implicitHeight: 36
-                    radius: Tokens.rounding.full
-                    color: resetZoomHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: "aspect_ratio"
-                        color: Colours.palette.m3onSurface
-                        fontStyle: Tokens.font.icon.small
-                    }
-                    MouseArea {
-                        id: resetZoomHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: imageViewer.resetZoom()
-                    }
+                    type: IconButton.Text
+                    isRound: true
+                    icon: "aspect_ratio"
+                    font: Tokens.font.icon.small
+                    onClicked: imageViewer.resetZoom()
                 }
 
-                StyledRect {
+                IconButton {
+                    id: rotateHover
+
                     implicitWidth: 36
                     implicitHeight: 36
-                    radius: Tokens.rounding.full
-                    color: rotateHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: "rotate_right"
-                        color: Colours.palette.m3onSurface
-                        fontStyle: Tokens.font.icon.small
-                    }
-                    MouseArea {
-                        id: rotateHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: imageViewer.rotateClockwise()
-                    }
+                    type: IconButton.Text
+                    isRound: true
+                    icon: "rotate_right"
+                    font: Tokens.font.icon.small
+                    onClicked: imageViewer.rotateClockwise()
                 }
             }
 
             // Open In Default External App
-            StyledRect {
+            IconButton {
+                id: extHover
+
                 implicitWidth: 36
                 implicitHeight: 36
-                radius: Tokens.rounding.full
-                color: extHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "open_in_new"
-                    color: Colours.palette.m3onSurface
-                    fontStyle: Tokens.font.icon.small
-                }
-                MouseArea {
-                    id: extHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: AppIntegration.openWithDefault(root.currentFilePath)
-                }
+                type: IconButton.Text
+                isRound: true
+                icon: "open_in_new"
+                font: Tokens.font.icon.small
+                onClicked: AppIntegration.openWithDefault(root.currentFilePath)
             }
 
             // Fullscreen Toggle
-            StyledRect {
+            IconButton {
+                id: fsHover
+
                 implicitWidth: 36
                 implicitHeight: 36
-                radius: Tokens.rounding.full
-                color: fsHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: window.visibility === Window.FullScreen ? "fullscreen_exit" : "fullscreen"
-                    color: Colours.palette.m3onSurface
-                    fontStyle: Tokens.font.icon.small
-                }
-                MouseArea {
-                    id: fsHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        window.visibility = (window.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen);
-                    }
+                type: IconButton.Text
+                isRound: true
+                icon: window.visibility === Window.FullScreen ? "fullscreen_exit" : "fullscreen"
+                font: Tokens.font.icon.small
+                onClicked: {
+                    window.visibility = (window.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen);
                 }
             }
         }
@@ -445,25 +355,12 @@ MouseArea {
             spacing: Tokens.spacing.small
 
             // Play / Pause
-            StyledRect {
-                implicitWidth: 36
-                implicitHeight: 36
-                radius: Tokens.rounding.full
-                color: playBtnHover.containsMouse ? Colours.palette.m3primaryContainer : Colours.palette.m3primary
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: videoPlayer && videoPlayer.isPlaying ? "pause" : "play_arrow"
-                    fontStyle: Tokens.font.icon.medium
-                    color: playBtnHover.containsMouse ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onPrimary
-                }
-                MouseArea {
-                    id: playBtnHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: if (videoPlayer) videoPlayer.togglePlay()
-                }
+            IconButton {
+                type: IconButton.Filled
+                isRound: true
+                shapeMorph: true
+                icon: videoPlayer && videoPlayer.isPlaying ? "pause" : "play_arrow"
+                onClicked: if (videoPlayer) videoPlayer.togglePlay()
             }
 
             // Video Seek Bar & Timestamps
@@ -505,16 +402,12 @@ MouseArea {
             RowLayout {
                 spacing: 4
 
-                MaterialIcon {
-                    text: videoPlayer ? (videoPlayer.muted || videoPlayer.volume === 0 ? "volume_off" : (videoPlayer.volume > 0.5 ? "volume_up" : "volume_down")) : "volume_up"
-                    fontStyle: Tokens.font.icon.small
-                    color: Colours.palette.m3onSurface
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: if (videoPlayer) videoPlayer.muted = !videoPlayer.muted
-                    }
+                IconButton {
+                    type: IconButton.Text
+                    isRound: true
+                    font: Tokens.font.icon.small
+                    icon: videoPlayer ? (videoPlayer.muted || videoPlayer.volume === 0 ? "volume_off" : (videoPlayer.volume > 0.5 ? "volume_up" : "volume_down")) : "volume_up"
+                    onClicked: if (videoPlayer) videoPlayer.muted = !videoPlayer.muted
                 }
 
                 StyledSlider {
@@ -533,73 +426,37 @@ MouseArea {
             }
 
             // Loop Toggle
-            StyledRect {
-                implicitWidth: 32
-                implicitHeight: 32
-                radius: Tokens.rounding.full
-                color: videoPlayer && videoPlayer.loop ? Colours.palette.m3primaryContainer : (loopHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent")
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "repeat"
-                    fontStyle: Tokens.font.icon.small
-                    color: videoPlayer && videoPlayer.loop ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
-                }
-                MouseArea {
-                    id: loopHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: if (videoPlayer) videoPlayer.loop = !videoPlayer.loop
-                }
+            IconButton {
+                type: IconButton.Tonal
+                isRound: true
+                font: Tokens.font.icon.small
+                icon: "repeat"
+                internalChecked: videoPlayer ? videoPlayer.loop : false
+                onClicked: if (videoPlayer) videoPlayer.loop = !videoPlayer.loop
             }
 
             // Filmstrip Toggle
-            StyledRect {
-                implicitWidth: 32
-                implicitHeight: 32
-                radius: Tokens.rounding.full
-                color: root.showFilmstrip ? Colours.palette.m3primaryContainer : (filmHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent")
+            IconButton {
                 visible: root.mediaList.length > 1
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "photo_library"
-                    fontStyle: Tokens.font.icon.small
-                    color: root.showFilmstrip ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
-                }
-                MouseArea {
-                    id: filmHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.showFilmstrip = !root.showFilmstrip
-                }
+                type: IconButton.Tonal
+                isRound: true
+                font: Tokens.font.icon.small
+                icon: "photo_library"
+                internalChecked: root.showFilmstrip
+                onClicked: root.showFilmstrip = !root.showFilmstrip
             }
         }
 
         // Single Centered Gallery Button
-        StyledRect {
+        IconButton {
             anchors.centerIn: parent
-            width: 36
-            height: 36
-            radius: Tokens.rounding.full
             visible: !root.isVideo && root.mediaList.length > 1
-            color: root.showFilmstrip ? Colours.palette.m3primaryContainer : (filmHoverImg.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent")
-
-            MaterialIcon {
-                anchors.centerIn: parent
-                text: "photo_library"
-                fontStyle: Tokens.font.icon.small
-                color: root.showFilmstrip ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
-            }
-            MouseArea {
-                id: filmHoverImg
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.showFilmstrip = !root.showFilmstrip
-            }
+            type: IconButton.Tonal
+            isRound: true
+            font: Tokens.font.icon.small
+            icon: "photo_library"
+            internalChecked: root.showFilmstrip
+            onClicked: root.showFilmstrip = !root.showFilmstrip
         }
     }
 

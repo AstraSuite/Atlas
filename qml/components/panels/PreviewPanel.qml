@@ -15,7 +15,7 @@ StyledRect {
     implicitWidth: expanded ? panelWidth : 0
     visible: width > 0
     clip: true
-    color: Colours.tPalette.m3surfaceContainer
+    color: Colours.tty ? Colours.tPalette.m3surfaceContainer : "transparent"
 
     Behavior on implicitWidth {
         Anim {

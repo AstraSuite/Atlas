@@ -9,13 +9,30 @@ import "../effects"
 MouseArea {
     id: root
 
+    enum Side {
+        Top,
+        Bottom,
+        Left,
+        Right
+    }
+
     required property Item attachTo
     property real marginX
     property real marginY
+    property int attachSideX: Menu.Right
+    property int attachSideY: Menu.Bottom
+    property int thisSideX: Menu.Right
+    property int thisSideY: Menu.Top
 
     property list<MenuItem> items
     property MenuItem active: items[0] ?? null
     property bool expanded
+    // Modal menus catch clicks outside to close; a non-modal one lets them
+    // through, for menus that belong to a field still being typed in.
+    property bool modal: true
+    // At least this wide, e.g. the field the menu drops from.
+    property real minWidth: 200
+    readonly property alias popup: menu
 
     signal itemSelected(item: MenuItem)
 
@@ -25,8 +42,8 @@ MouseArea {
     }
     anchors.fill: parent
 
-    enabled: expanded
-    hoverEnabled: expanded
+    enabled: expanded && modal
+    hoverEnabled: expanded && modal
     cursorShape: expanded ? Qt.ArrowCursor : undefined
     onClicked: expanded = false
 
@@ -105,26 +122,32 @@ MouseArea {
             const item = root.attachTo;
             if (!item || !root.parent)
                 return 0;
-            return item.mapToItem(root.parent, item.width - width, 0).x + root.marginX;
+            let off = root.attachSideX === Menu.Left ? 0 : item.width;
+            if (root.thisSideX === Menu.Right)
+                off -= width;
+            return item.mapToItem(root.parent, off, 0).x + root.marginX;
         }
         y: {
             root.transformSync; // force updates
             const item = root.attachTo;
             if (!item || !root.parent)
                 return 0;
-            return item.mapToItem(root.parent, 0, item.height).y + root.marginY;
+            let off = root.attachSideY === Menu.Top ? 0 : item.height;
+            if (root.thisSideY === Menu.Bottom)
+                off -= height;
+            return item.mapToItem(root.parent, 0, off).y + root.marginY;
         }
 
         radius: Tokens.rounding.large
         // TTY draws no shadows
         level: Colours.tty ? 0 : 2
 
-        implicitWidth: Math.max(200, column.implicitWidth + column.anchors.leftMargin * 2)
+        implicitWidth: Math.max(root.minWidth, column.implicitWidth + column.anchors.leftMargin * 2)
         implicitHeight: column.implicitHeight + column.anchors.topMargin + column.anchors.bottomMargin
 
         transform: Scale {
             yScale: root.expanded ? 1 : 0.1
-            origin.y: 0
+            origin.y: root.thisSideY === Menu.Bottom ? menu.height : 0
 
             Behavior on yScale {
                 Anim {}
@@ -192,7 +215,7 @@ MouseArea {
 
                         StateLayer {
                             id: itemState
-                            showHoverBackground: !Colours.tty
+                            stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                             topLeftRadius: parent.topLeftRadius
                             topRightRadius: parent.topRightRadius
                             bottomLeftRadius: parent.bottomLeftRadius

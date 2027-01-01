@@ -185,8 +185,8 @@ MouseArea {
                             width: flickable.width
                             spacing: Tokens.spacing.medium
 
-                            // Protocol Selection as SplitButtonRow
-                            SplitButtonRow {
+                            // Protocol selection
+                            SelectRow {
                                 Layout.fillWidth: true
                                 first: true
                                 last: true
@@ -388,26 +388,16 @@ MouseArea {
                                         }
                                     }
 
-                                    Item {
+                                    IconButton {
                                         id: showPassBtn
                                         anchors.right: parent.right
-                                        anchors.top: parent.top
-                                        anchors.bottom: parent.bottom
-                                        width: 38
-
-                                        MaterialIcon {
-                                            anchors.centerIn: parent
-                                            text: passRect.showPass ? "visibility_off" : "visibility"
-                                            color: Colours.palette.m3onSurfaceVariant
-                                            fontStyle: Tokens.font.icon.small
-                                        }
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: passRect.showPass = !passRect.showPass
-                                        }
+                                        anchors.rightMargin: Tokens.padding.small
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        type: IconButton.Text
+                                        isRound: true
+                                        font: Tokens.font.icon.small
+                                        icon: passRect.showPass ? "visibility_off" : "visibility"
+                                        onClicked: passRect.showPass = !passRect.showPass
                                     }
                                 }
                             }

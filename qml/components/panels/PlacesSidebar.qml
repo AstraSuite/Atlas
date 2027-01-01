@@ -13,13 +13,13 @@ StyledRect {
 
     signal editPlaceRequested(int index, string name, string path, string iconName, bool isCustom)
     signal placeContextMenuRequested(real globalX, real globalY, int index, string name, string path, string iconName, bool isCustom, bool isTrash)
-    signal deviceContextMenuRequested(real globalX, real globalY, string devPath, string name, string mountPt, bool isMounted)
+    signal deviceContextMenuRequested(real globalX, real globalY, string devPath, string name, string mountPt, bool isMounted, string kind)
     signal filesDropped(var sourceFiles, string targetDir, real mouseX, real mouseY)
     signal managePlacesRequested()
     signal connectServerRequested()
 
     implicitWidth: sidebarWidth
-    color: Colours.tPalette.m3surfaceContainer
+    color: Colours.tty ? Colours.tPalette.m3surfaceContainer : "transparent"
 
     // TTY: the whole sidebar is one box, its title where the header was
     TtyBox {
@@ -50,39 +50,6 @@ StyledRect {
                 text: qsTr("Places")
                 color: Colours.palette.m3onSurface
                 font: Tokens.font.body.builders.large.weight(Font.Bold).build()
-            }
-
-            StyledRect {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: 26
-                implicitHeight: 26
-                radius: Tokens.rounding.full
-                color: cfgHover.containsMouse ? Qt.alpha(Colours.palette.m3onSurface, 0.08) : Colours.tty ? Colours.palette.m3surface : "transparent"
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "tune"
-                    fontStyle: Tokens.font.icon.small
-                    color: cfgHover.containsMouse ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
-                    fill: cfgHover.containsMouse ? 1 : 0
-
-                    Behavior on color { CAnim {} }
-                    Behavior on fill { Anim { type: Anim.DefaultEffects } }
-                }
-
-                MouseArea {
-                    id: cfgHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.managePlacesRequested()
-                }
-
-                StyledToolTip {
-                    text: qsTr("Configure Places")
-                    visible: cfgHover.containsMouse
-                }
             }
         }
 
@@ -124,11 +91,24 @@ StyledRect {
                 spacing: Tokens.spacing.small
 
                 // Section 1: Local Places & Bookmarks
-                Repeater {
+                // Rows grow in and shrink out instead of shifting the list.
+                AnimatedRepeater {
                     model: PlacesModel
+                    removeDuration: Tokens.anim.durations.expressiveDefaultSpatial
 
                     delegate: StyledRect {
                         id: placeItem
+
+                        // 0 while being added or removed, easing to 1.
+                        property real reveal: AnimatedRepeater.adding || AnimatedRepeater.removing ? 0 : 1
+                        clip: true
+                        opacity: reveal
+
+                        Behavior on reveal {
+                            Anim {
+                                type: Anim.DefaultSpatial
+                            }
+                        }
 
                         required property int index
                         required property string name
@@ -149,7 +129,7 @@ StyledRect {
                         )
 
                         Layout.fillWidth: true
-                        implicitHeight: visible ? (placeRow.implicitHeight + Tokens.padding.small * 2) : 0
+                        implicitHeight: visible ? (placeRow.implicitHeight + Tokens.padding.small * 2) * reveal : 0
 
                         radius: Tokens.rounding.full
                         color: "transparent"
@@ -288,46 +268,45 @@ StyledRect {
                         font: Tokens.font.body.builders.large.weight(Font.Bold).build()
                     }
 
-                    StyledRect {
+                    IconButton {
+                        id: srvHover
+
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         implicitWidth: 26
                         implicitHeight: 26
-                        radius: Tokens.rounding.full
-                        color: srvHover.containsMouse ? Qt.alpha(Colours.palette.m3onSurface, 0.08) : "transparent"
-
-                        MaterialIcon {
-                            anchors.centerIn: parent
-                            text: "add"
-                            fontStyle: Tokens.font.icon.small
-                            color: srvHover.containsMouse ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
-                            fill: srvHover.containsMouse ? 1 : 0
-
-                            Behavior on color { CAnim {} }
-                            Behavior on fill { Anim { type: Anim.DefaultEffects } }
-                        }
-
-                        MouseArea {
-                            id: srvHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.connectServerRequested()
-                        }
+                        type: IconButton.Text
+                        isRound: true
+                        icon: "add"
+                        font: Tokens.font.icon.small
+                        onClicked: root.connectServerRequested()
 
                         StyledToolTip {
                             text: qsTr("Connect to Server")
-                            visible: srvHover.containsMouse
+                            visible: srvHover.hovered
                         }
                     }
                 }
 
                 // Section 2: Network Items
-                Repeater {
+                // Rows grow in and shrink out instead of shifting the list.
+                AnimatedRepeater {
                     model: PlacesModel
+                    removeDuration: Tokens.anim.durations.expressiveDefaultSpatial
 
                     delegate: StyledRect {
                         id: netItem
+
+                        // 0 while being added or removed, easing to 1.
+                        property real reveal: AnimatedRepeater.adding || AnimatedRepeater.removing ? 0 : 1
+                        clip: true
+                        opacity: reveal
+
+                        Behavior on reveal {
+                            Anim {
+                                type: Anim.DefaultSpatial
+                            }
+                        }
 
                         required property int index
                         required property string name
@@ -348,7 +327,7 @@ StyledRect {
                         )
 
                         Layout.fillWidth: true
-                        implicitHeight: visible ? (netRow.implicitHeight + Tokens.padding.small * 2) : 0
+                        implicitHeight: visible ? (netRow.implicitHeight + Tokens.padding.small * 2) * reveal : 0
 
                         radius: Tokens.rounding.full
                         color: "transparent"
@@ -438,11 +417,24 @@ StyledRect {
                 }
 
                 // Section 3: Devices / Drives List
-                Repeater {
+                // Rows grow in and shrink out instead of shifting the list.
+                AnimatedRepeater {
                     model: DriveManager
+                    removeDuration: Tokens.anim.durations.expressiveDefaultSpatial
 
                     delegate: StyledRect {
                         id: driveItem
+
+                        // 0 while being added or removed, easing to 1.
+                        property real reveal: AnimatedRepeater.adding || AnimatedRepeater.removing ? 0 : 1
+                        clip: true
+                        opacity: reveal
+
+                        Behavior on reveal {
+                            Anim {
+                                type: Anim.DefaultSpatial
+                            }
+                        }
 
                         required property int index
                         required property string name
@@ -453,6 +445,8 @@ StyledRect {
                         required property string model
                         required property bool isMounted
                         required property bool isRemovable
+                        // "disk", "network" or "phone".
+                        required property string kind
                         required property real bytesFree
                         required property real bytesTotal
                         required property string freeSpaceFormatted
@@ -464,7 +458,7 @@ StyledRect {
                         )
 
                         Layout.fillWidth: true
-                        implicitHeight: driveRow.implicitHeight + Tokens.padding.small * 2
+                        implicitHeight: (driveRow.implicitHeight + Tokens.padding.small * 2) * reveal
 
                         radius: Tokens.rounding.full
                         color: "transparent"
@@ -532,7 +526,7 @@ StyledRect {
                             spacing: Tokens.spacing.medium
 
                             MaterialIcon {
-                                text: driveItem.isRemovable ? "usb" : "hard_drive"
+                                text: driveItem.kind === "phone" ? "smartphone" : driveItem.kind === "network" ? "lan" : driveItem.isRemovable ? "usb" : "hard_drive"
                                 color: driveItem.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                                 pointSize: AppController.placesIconSize
                                 fill: driveItem.selected ? 1 : 0
@@ -553,35 +547,21 @@ StyledRect {
                                     elide: Text.ElideRight
                                 }
 
-                                // Visual Storage Bar
-                                StyledRect {
+                                // Storage used, as caelestia's progress bar.
+                                StyledProgressBar {
+                                    readonly property real used: driveItem.bytesTotal > 0 ? (driveItem.bytesTotal - driveItem.bytesFree) / driveItem.bytesTotal : 0
+
                                     Layout.fillWidth: true
-                                    implicitHeight: 4
-                                    radius: Tokens.rounding.full
-                                    color: Qt.alpha(Colours.palette.m3outline, 0.25)
-                                    clip: true
                                     visible: driveItem.isMounted && driveItem.bytesTotal > 0
-
-                                    Rectangle {
-                                        anchors.left: parent.left
-                                        anchors.top: parent.top
-                                        anchors.bottom: parent.bottom
-                                        width: Math.max(4, parent.width * (driveItem.bytesTotal > 0 ? (driveItem.bytesTotal - driveItem.bytesFree) / driveItem.bytesTotal : 0))
-                                        radius: Tokens.rounding.full
-                                        color: ((driveItem.bytesTotal - driveItem.bytesFree) / driveItem.bytesTotal) > 0.9
-                                            ? Colours.palette.m3error
-                                            : (driveItem.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3primary)
-
-                                        Behavior on width {
-                                            Anim { type: Anim.FastEffects }
-                                        }
-                                    }
+                                    value: used
+                                    fgColour: used > 0.9 ? Colours.palette.m3error : (driveItem.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3primary)
+                                    bgColour: used > 0.9 ? Colours.palette.m3errorContainer : (driveItem.selected ? Qt.alpha(Colours.palette.m3onSecondaryContainer, 0.25) : Colours.palette.m3secondaryContainer)
                                 }
 
                                 StyledText {
                                     Layout.fillWidth: true
                                     visible: !driveItem.isMounted || driveItem.bytesTotal === 0
-                                    text: `${driveItem.fsType} (${driveItem.sizeFormatted})`
+                                    text: driveItem.kind === "phone" ? qsTr("Phone (MTP)") : driveItem.sizeFormatted.length > 0 ? `${driveItem.fsType} (${driveItem.sizeFormatted})` : driveItem.fsType
                                     color: Colours.palette.m3outline
                                     font: Tokens.font.label.small
                                     elide: Text.ElideRight
@@ -605,7 +585,7 @@ StyledRect {
                                     }
                                 } else if (mouse.button === Qt.RightButton) {
                                     let globalPos = mapToItem(null, mouse.x, mouse.y);
-                                    root.deviceContextMenuRequested(globalPos.x, globalPos.y, driveItem.devicePath, driveItem.name, driveItem.mountPoint, driveItem.isMounted);
+                                    root.deviceContextMenuRequested(globalPos.x, globalPos.y, driveItem.devicePath, driveItem.name, driveItem.mountPoint, driveItem.isMounted, driveItem.kind);
                                 } else {
                                     if (driveItem.isMounted && driveItem.mountPoint && driveItem.mountPoint.length > 0) {
                                         if (root.activeTab) {
@@ -623,7 +603,9 @@ StyledRect {
 
                             StyledToolTip {
                                 text: {
-                                    if (driveItem.isMounted && driveItem.bytesTotal > 0) {
+                                    if (driveItem.kind === "phone") {
+                                        return driveItem.model.length > 0 ? driveItem.model : driveItem.name;
+                                    } else if (driveItem.isMounted && driveItem.bytesTotal > 0) {
                                         let used = driveItem.bytesTotal - driveItem.bytesFree;
                                         let percent = Math.round((used / driveItem.bytesTotal) * 100);
                                         return qsTr("Used: %1\nFree: %2\nTotal: %3 (%4% used)")

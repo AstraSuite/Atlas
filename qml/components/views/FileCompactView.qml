@@ -162,6 +162,32 @@ Item {
         gridView.forceActiveFocus();
     }
 
+    // caelestia's FolderContents fades the view out and back in when the
+    // folder changes; the new folder fades in from a quick dip.
+    SequentialAnimation {
+        id: folderFade
+
+        Anim {
+            target: gridView
+            property: "opacity"
+            to: 0
+            type: Anim.FastEffects
+        }
+        Anim {
+            target: gridView
+            property: "opacity"
+            to: 1
+            type: Anim.DefaultEffects
+        }
+    }
+
+    Connections {
+        target: root.model
+        function onPathChanged() {
+            folderFade.restart();
+        }
+    }
+
     GridView {
         id: gridView
         z: 1
@@ -173,7 +199,7 @@ Item {
         bottomMargin: Tokens.padding.small
 
         cellWidth: Math.max(220, 200 + root.iconSize)
-        cellHeight: root.iconSize + 18
+        cellHeight: root.iconSize + 22
         flow: GridView.FlowTopToBottom
         clip: true
         focus: true
@@ -181,7 +207,6 @@ Item {
         interactive: false
         boundsBehavior: Flickable.DragAndOvershootBounds
         maximumFlickVelocity: 5000
-        flickDeceleration: 5000
 
         WheelHandler {
             target: gridView
@@ -232,6 +257,9 @@ Item {
         }
 
         Keys.onEscapePressed: {
+            // An open search closes first; the selection clears on the next Esc.
+            if (typeof floatingDismiss !== "undefined" && floatingDismiss.dismissOne())
+                return;
             currentIndex = -1;
             root.selectedPaths = [];
         }
@@ -321,14 +349,14 @@ Item {
                     event.accepted = true;
                     return;
                 } else if (event.key === Qt.Key_Slash) {
-                    if (typeof navBar !== "undefined" && navBar) {
-                        navBar.openSearch("");
+                    if (typeof footerSearch !== "undefined" && footerSearch) {
+                        footerSearch.open("");
                     }
                     event.accepted = true;
                     return;
                 } else if (event.key === Qt.Key_Backspace) {
-                    if (root.model && root.model.isSearching && typeof navBar !== "undefined" && navBar) {
-                        navBar.closeSearch();
+                    if (root.model && root.model.isSearching && typeof footerSearch !== "undefined" && footerSearch) {
+                        footerSearch.close();
                         event.accepted = true;
                         return;
                     }
@@ -343,7 +371,11 @@ Item {
                 let ch = event.text;
                 let code = ch.charCodeAt(0);
                 if (code >= 32 && ch !== ' ') {
-                    root.handleTypeAhead(ch);
+                    // Typing filters the folder, as in caelestia-shell\'s file dialog.
+                    if (typeof footerSearch !== "undefined" && footerSearch)
+                        footerSearch.open(ch);
+                    else
+                        root.handleTypeAhead(ch);
                     event.accepted = true;
                     return;
                 }
@@ -415,13 +447,25 @@ Item {
                 width: parent.width - 6
                 height: parent.height - 4
 
-                radius: Tokens.rounding.small
-                color: folderDropArea.containsDrag
-                    ? Colours.palette.m3primaryContainer
-                    : (compDelegate.isSelected ? Colours.palette.m3secondaryContainer : (compHover.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)))
+                // Each file is a surfaceContainer tile, as caelestia's
+                // Nexus rows are; a selected one rounds into a
+                // primaryContainer pill.
+                radius: compDelegate.isSelected || folderDropArea.containsDrag ? Tokens.rounding.full : Tokens.rounding.medium
+                color: folderDropArea.containsDrag ? Colours.palette.m3tertiaryContainer : compDelegate.isSelected ? Colours.palette.m3primaryContainer : Colours.tPalette.m3surfaceContainer
 
-                // Cut & Hidden & Dragging Files Indication: Darkened / Ghosted Opacity
-                opacity: compDelegate.isDragged ? 0.35 : (compDelegate.isCut ? 0.38 : (compDelegate.isHidden && !AppController.opaqueHidden ? 0.58 : 1.0))
+                Behavior on radius {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
+
+                Behavior on color {
+                    CAnim {}
+                }
+
+                // Cut and dragged files are ghosted; hidden ones fade their
+                // icon only, as caelestia does.
+                opacity: compDelegate.isDragged ? 0.35 : (compDelegate.isCut ? 0.38 : 1.0)
 
                 // Scale up when dragging over folder
                 scale: folderDropArea.containsDrag ? 1.05 : 1.0
@@ -447,27 +491,27 @@ Item {
 
                 SequentialAnimation {
                     id: bounceAnim
-                    NumberAnimation {
+                    Anim {
                         target: compCard
                         property: "scale"
                         to: 1.08
-                        duration: 120
-                        easing.type: Easing.OutQuad
+                        type: Anim.FastEffects
                     }
-                    NumberAnimation {
+                    Anim {
                         target: compCard
                         property: "scale"
                         to: 1.0
-                        duration: 200
-                        easing.type: Easing.OutBack
-                        easing.overshoot: 1.4
+                        type: Anim.FastSpatial
                     }
                 }
 
 
-                MouseArea {
+                StateLayer {
                     id: compHover
                     anchors.fill: parent
+                    radius: compCard.radius
+                    color: compDelegate.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                    stateOpacity: Colours.tty ? 0 : (containsMouse ? 0.08 : 0)
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.ExtraButton1 | Qt.ExtraButton2
 
@@ -594,6 +638,7 @@ Item {
                         CachingIconImage {
                             anchors.fill: parent
                             implicitSize: root.iconSize
+                            opacity: compDelegate.isHidden && !AppController.opaqueHidden ? 0.5 : 1
 
                             source: {
                                 const file = compDelegate.modelData;
@@ -602,7 +647,7 @@ Item {
                                     let t = file.lastModified ? file.lastModified.getTime() : file.size;
                                     return "image://thumb/" + file.path + "?t=" + t;
                                 } else {
-                                    return FileUtils.iconForFile(file.name, file.isDir, file.mimeType);
+                                    return file.iconSource;
                                 }
                             }
                         }
@@ -639,7 +684,7 @@ Item {
                             var name = compDelegate.modelData.name
                             return FileNameHelper.elideFileName(name, this, width, font)
                         }
-                        color: compDelegate.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                        color: compDelegate.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
                         font: Tokens.font.body.small
                         elide: Text.ElideRight
                     }

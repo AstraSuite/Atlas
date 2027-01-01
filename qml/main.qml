@@ -10,6 +10,7 @@ import "components/statusbar"
 import "components/menus"
 import "components/dialogs"
 import "components/media"
+import "components/viewers"
 import atlas
 
 ApplicationWindow {
@@ -24,7 +25,7 @@ ApplicationWindow {
     height: 680
     minimumWidth: 520
     minimumHeight: 400
-    color: Colours.tPalette.m3surfaceContainerLowest
+    color: Colours.tty ? Colours.tPalette.m3surfaceContainerLowest : Colours.tPalette.m3surface
 
     property real zoomLevel: 80
 
@@ -93,16 +94,113 @@ ApplicationWindow {
     Item {
         anchors.fill: parent
 
-        ColumnLayout {
+        // caelestia-shell's file-dialog frame: tabs, header, sidebar and
+        // status bar sit on one surfaceContainer blob, and the file view is
+        // cut out of it with rounded, fluid corners.
+        Item {
+            anchors.fill: parent
+            visible: !Colours.tty
+            opacity: blobGroup.color.a
+            layer.enabled: true
+
+            BlobGroup {
+                id: blobGroup
+
+                smoothing: Tokens.rounding.largeIncreased
+                color: Colours.tPalette.m3surfaceContainer
+
+                Behavior on color {
+                    CAnim {}
+                }
+            }
+
+            BlobInvertedRect {
+                anchors.fill: parent
+                group: blobGroup
+                radius: Tokens.rounding.largeIncreased
+
+                borderLeft: sidebar.width
+                borderRight: previewPanel.width > 0 ? previewPanel.width : Tokens.padding.small
+                borderTop: chromeTop.height
+                borderBottom: statusBar.height
+            }
+
+            // In split view the frame runs down between the panes, so each
+            // is its own container instead of one divided by a line.
+            BlobRect {
+                readonly property bool split: TabManager.currentTab && TabManager.currentTab.isSplit
+
+                x: sidebar.width + splitContainer.x + splitContainer.dividerX + (splitContainer.dividerWidth - width) / 2
+                y: chromeTop.height - Tokens.rounding.largeIncreased
+                implicitWidth: split ? splitContainer.dividerWidth : 0
+                implicitHeight: parent.height - chromeTop.height - statusBar.height + Tokens.rounding.largeIncreased * 2
+                visible: width > 0.5
+                group: blobGroup
+                radius: 0
+                deformScale: 0
+
+                Behavior on implicitWidth {
+                    Anim {
+                        type: Anim.DefaultSpatial
+                    }
+                }
+            }
+
+            BlobRect {
+                id: searchBg
+
+                x: sidebar.width + searchWrapper.x + footerSearch.x - Tokens.padding.large
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: statusBar.height - (searchWrapper.open ? 0 : searchWrapper.realHeight + 5)
+
+                implicitWidth: footerSearch.width + Tokens.padding.large * 2
+                implicitHeight: searchWrapper.realHeight
+                group: blobGroup
+                radius: Tokens.rounding.largeIncreased
+                deformScale: 0.00003
+
+                Behavior on anchors.bottomMargin {
+                    Anim {}
+                }
+            }
+        }
+
+        RowLayout {
             anchors.fill: parent
             spacing: 0
 
-            // Tab Bar
-            TabBar {
-                Layout.fillWidth: true
-                onTabContextMenuRequested: (idx, gx, gy) => {
-                    tabContextMenu.open(gx, gy, idx);
+            PlacesSidebar {
+            id: sidebar
+                Layout.fillHeight: true
+                z: 1
+                activeTab: TabManager.currentTab
+
+                onPlaceContextMenuRequested: (gx, gy, idx, name, path, iconName, custom, trash) => {
+                    placeContextMenu.openForPlace(gx, gy, idx, name, path, iconName, custom, trash);
                 }
+
+                onDeviceContextMenuRequested: (gx, gy, devPath, name, mountPt, mounted, kind) => {
+                    placeContextMenu.openForDevice(gx, gy, devPath, name, mountPt, mounted, kind);
+                }
+
+                onEditPlaceRequested: (index, name, path, iconName, isCustom) => {
+                    editPlaceModal.targetIndex = index;
+                    editPlaceModal.placeName = name;
+                    editPlaceModal.placePath = path;
+                    editPlaceModal.selectedIcon = iconName;
+                    editPlaceModal.isCustom = isCustom;
+                    editPlaceModal.reopenManager = false;
+                    editPlaceModal.expanded = true;
+                }
+
+                onManagePlacesRequested: {
+                    preferencesModal.openPage(preferencesModal.placesPage);
+                }
+
+                onConnectServerRequested: {
+                    connectServerModal.expanded = true;
+                }
+
                 onFilesDropped: (sources, destDir, x, y) => {
                     dropActionMenu.sourceFiles = sources;
                     dropActionMenu.targetDir = destDir;
@@ -112,25 +210,23 @@ ApplicationWindow {
                 }
             }
 
-            // Main Content Area
-            StyledRect {
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                topLeftRadius: Tokens.rounding.large
-                topRightRadius: Tokens.rounding.large
-                bottomLeftRadius: 0
-                bottomRightRadius: 0
-                color: Colours.tPalette.m3surfaceContainer
-                clip: true
+                spacing: 0
 
                 ColumnLayout {
-                    anchors.fill: parent
-                    spacing: 0
+                    id: chromeTop
 
-                    // Navigation Bar
+                    Layout.fillWidth: true
+                    spacing: 0
+                    // Above the file view while the path suggestions hang over it.
+                    z: navBar.isEditingPath && navBar.showSuggestions ? 1 : 0
+
                     NavigationBar {
                         id: navBar
                         Layout.fillWidth: true
+                        previewOpen: previewPanel.expanded
                         z: (navBar.isEditingPath && navBar.showSuggestions) ? 500 : 10
                         activeTab: TabManager.currentTab
 
@@ -152,6 +248,10 @@ ApplicationWindow {
 
                         onPreferencesRequested: {
                             preferencesModal.expanded = true;
+                        }
+
+                        onManagePlacesRequested: {
+                            preferencesModal.openPage(preferencesModal.placesPage);
                         }
 
                         onCreateNewFolder: {
@@ -178,149 +278,167 @@ ApplicationWindow {
                             }
                         }
 
-                        onSearchRequested: query => {
-                            splitContainer.searchQuery = query;
-                        }
                     }
 
-                    // Central Workspace
-                    RowLayout {
+                    TabBar {
+                        Layout.fillWidth: true
+                        trackHeight: navBar.locationHeight
+                        onTabContextMenuRequested: (idx, gx, gy) => {
+                            tabContextMenu.open(gx, gy, idx);
+                        }
+                        onFilesDropped: (sources, destDir, x, y) => {
+                            dropActionMenu.sourceFiles = sources;
+                            dropActionMenu.targetDir = destDir;
+                            dropActionMenu.menuX = x;
+                            dropActionMenu.menuY = y;
+                            dropActionMenu.expanded = true;
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 0
+
+                    SplitViewContainer {
+                        id: splitContainer
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: 0
+                        activeTab: TabManager.currentTab
+                        zoomSize: statusBar.zoomLevel
+                        // The address bar's subfolder search wins over the footer filter.
+                        searchQuery: navBar.deepQuery.length > 0 ? navBar.deepQuery : footerSearch.text
+                        searchSubfolders: navBar.deepQuery.length > 0
 
-                        // Places Sidebar
-                        PlacesSidebar {
-                            Layout.fillHeight: true
-                            z: 1
-                            activeTab: TabManager.currentTab
-
-                            onPlaceContextMenuRequested: (gx, gy, idx, name, path, iconName, custom, trash) => {
-                                placeContextMenu.openForPlace(gx, gy, idx, name, path, iconName, custom, trash);
-                            }
-
-                            onDeviceContextMenuRequested: (gx, gy, devPath, name, mountPt, mounted) => {
-                                placeContextMenu.openForDevice(gx, gy, devPath, name, mountPt, mounted);
-                            }
-
-                            onEditPlaceRequested: (index, name, path, iconName, isCustom) => {
-                                editPlaceModal.targetIndex = index;
-                                editPlaceModal.placeName = name;
-                                editPlaceModal.placePath = path;
-                                editPlaceModal.selectedIcon = iconName;
-                                editPlaceModal.isCustom = isCustom;
-                                editPlaceModal.reopenManager = false;
-                                editPlaceModal.expanded = true;
-                            }
-
-                            onManagePlacesRequested: {
-                                placesManageModal.expanded = true;
-                            }
-
-                            onConnectServerRequested: {
-                                connectServerModal.expanded = true;
-                            }
-
-                            onFilesDropped: (sources, destDir, x, y) => {
-                                dropActionMenu.sourceFiles = sources;
-                                dropActionMenu.targetDir = destDir;
-                                dropActionMenu.menuX = x;
-                                dropActionMenu.menuY = y;
-                                dropActionMenu.expanded = true;
-                            }
+                        onItemContextMenu: (item, x, y) => {
+                            contextMenu.targetItem = item;
+                            contextMenu.menuX = x;
+                            contextMenu.menuY = y;
+                            contextMenu.expanded = true;
                         }
 
-                        // View Container
-                        SplitViewContainer {
-                            id: splitContainer
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            activeTab: TabManager.currentTab
-                            zoomSize: statusBar.zoomLevel
-
-                            onItemContextMenu: (item, x, y) => {
-                                contextMenu.targetItem = item;
-                                contextMenu.menuX = x;
-                                contextMenu.menuY = y;
-                                contextMenu.expanded = true;
-                            }
-
-                            onBlankContextMenu: (x, y) => {
-                                contextMenu.targetItem = null;
-                                contextMenu.menuX = x;
-                                contextMenu.menuY = y;
-                                contextMenu.expanded = true;
-                            }
-
-                            onCreateNewFolder: {
-                                newItemModal.title = qsTr("Create New Folder");
-                                newItemModal.icon = "create_new_folder";
-                                newItemModal.initialText = qsTr("New Folder");
-                                newItemModal.expanded = true;
-                            }
-
-                            onCreateNewFile: {
-                                newItemModal.title = qsTr("Create New File");
-                                newItemModal.icon = "note_add";
-                                newItemModal.initialText = "untitled.txt";
-                                newItemModal.expanded = true;
-                            }
-
-                            onFilesDropped: (sources, destDir, x, y) => {
-                                dropActionMenu.sourceFiles = sources;
-                                dropActionMenu.targetDir = destDir;
-                                dropActionMenu.menuX = x;
-                                dropActionMenu.menuY = y;
-                                dropActionMenu.expanded = true;
-                            }
-
-                            onItemOpenedInNewTab: item => {
-                                if (item && item.isDir)
-                                    TabManager.newTab(item.path, false);
-                            }
-
-                            onItemOpened: (item, pane) => {
-                                if (AppIntegration.isRunnable(item.path))
-                                    runFileModal.open(item.path);
-                                else
-                                    AppIntegration.openWithDefault(item.path);
-                            }
+                        onBlankContextMenu: (x, y) => {
+                            contextMenu.targetItem = null;
+                            contextMenu.menuX = x;
+                            contextMenu.menuY = y;
+                            contextMenu.expanded = true;
                         }
 
-                        // Information Preview Panel
-                        PreviewPanel {
-                            id: previewPanel
-                            Layout.fillHeight: true
-                            targetPath: splitContainer.currentSelectedPath
-                            onPreviewClicked: path => {
-                                mediaViewerModal.openFile(path, splitContainer.activeModel);
-                            }
+                        onCreateNewFolder: {
+                            newItemModal.title = qsTr("Create New Folder");
+                            newItemModal.icon = "create_new_folder";
+                            newItemModal.initialText = qsTr("New Folder");
+                            newItemModal.expanded = true;
+                        }
+
+                        onCreateNewFile: {
+                            newItemModal.title = qsTr("Create New File");
+                            newItemModal.icon = "note_add";
+                            newItemModal.initialText = "untitled.txt";
+                            newItemModal.expanded = true;
+                        }
+
+                        onFilesDropped: (sources, destDir, x, y) => {
+                            dropActionMenu.sourceFiles = sources;
+                            dropActionMenu.targetDir = destDir;
+                            dropActionMenu.menuX = x;
+                            dropActionMenu.menuY = y;
+                            dropActionMenu.expanded = true;
+                        }
+
+                        onItemOpenedInNewTab: item => {
+                            if (item && item.isDir)
+                                TabManager.newTab(item.path, false);
+                        }
+
+                        onItemOpened: (item, pane) => {
+                            if (AppIntegration.isRunnable(item.path))
+                                runFileModal.open(item.path);
+                            else
+                                AppIntegration.openWithDefault(item.path);
                         }
                     }
 
-                    // Status Bar
-                    StatusBar {
-                        id: statusBar
-                        Layout.fillWidth: true
-                        activeModel: splitContainer.activeModel
-                        activeTab: TabManager.currentTab
-                        zoomLevel: window.zoomLevel
-                        selectedCount: splitContainer.selectedPaths.length > 0 ? splitContainer.selectedPaths.length : (contextMenu.targetItem ? 1 : 0)
-                        selectedName: {
-                            if (splitContainer.selectedPaths.length === 1)
-                                return splitContainer.selectedPaths[0].split("/").pop();
-                            if (splitContainer.selectedPaths.length === 0 && contextMenu.targetItem)
-                                return contextMenu.targetItem.name;
-                            return "";
+                    PreviewPanel {
+                        id: previewPanel
+                        Layout.fillHeight: true
+                        targetPath: splitContainer.currentSelectedPath
+                        onPreviewClicked: path => {
+                            // Text, PDFs and archives open in Atlas's viewers.
+                            if (!fileViewerModal.openFile(path))
+                                mediaViewerModal.openFile(path, splitContainer.activeModel);
                         }
-                        selectedSizeFormatted: contextMenu.targetItem ? (contextMenu.targetItem.isDir ? "" : contextMenu.targetItem.formattedSize) : ""
-                        onZoomChanged: level => window.zoomLevel = level
-                        onGitRequested: {
-                            gitModal.expanded = true;
+                    }
+                }
+
+                // caelestia-shell's footer search: it rises out of the frame
+                // under the file view while there's a query.
+                Item {
+                    id: searchWrapper
+
+                    readonly property bool open: footerSearch.text.length > 0 || footerSearch.activeFocus
+                    readonly property int realHeight: footerSearch.implicitHeight + footerSearch.anchors.topMargin + Tokens.padding.extraSmall
+
+                    Layout.fillWidth: true
+                    Layout.rightMargin: previewPanel.width
+                    clip: true
+                    implicitHeight: open ? realHeight : 0
+                    opacity: open ? 1 : 0
+
+                    FooterSearch {
+                        id: footerSearch
+
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.top: parent.top
+                        anchors.topMargin: Tokens.padding.medium
+                        results: splitContainer
+
+                        transform: Matrix4x4 {
+                            matrix: searchBg.deformMatrix
                         }
-                        onOperationsRequested: {
-                            operationsModal.expanded = !operationsModal.expanded;
+                    }
+
+                    Behavior on implicitHeight {
+                        Anim {}
+                    }
+
+                    Behavior on opacity {
+                        Anim {
+                            type: Anim.DefaultEffects
                         }
+                    }
+                }
+
+                StatusBar {
+                    id: statusBar
+                    Layout.fillWidth: true
+                    activeModel: splitContainer.activeModel
+                    activeTab: TabManager.currentTab
+                    zoomLevel: window.zoomLevel
+                    selectedCount: splitContainer.selectedPaths.length > 0 ? splitContainer.selectedPaths.length : (contextMenu.targetItem ? 1 : 0)
+                    selectedName: {
+                        if (splitContainer.selectedPaths.length === 1)
+                            return splitContainer.selectedPaths[0].split("/").pop();
+                        if (splitContainer.selectedPaths.length === 0 && contextMenu.targetItem)
+                            return contextMenu.targetItem.name;
+                        return "";
+                    }
+                    selectedSizeFormatted: contextMenu.targetItem ? (contextMenu.targetItem.isDir ? "" : contextMenu.targetItem.formattedSize) : ""
+                    selectedEntry: {
+                        const m = splitContainer.activeModel;
+                        if (splitContainer.selectedPaths.length === 1 && m) {
+                            const idx = m.indexOfPath(splitContainer.selectedPaths[0]);
+                            return idx >= 0 ? m.get(idx) : null;
+                        }
+                        return splitContainer.selectedPaths.length === 0 ? contextMenu.targetItem : null;
+                    }
+                    onZoomChanged: level => window.zoomLevel = level
+                    onGitRequested: {
+                        gitModal.expanded = true;
+                    }
+                    onOperationsRequested: {
+                        operationsModal.expanded = !operationsModal.expanded;
                     }
                 }
             }
@@ -338,6 +456,8 @@ ApplicationWindow {
 
                 if (action === "preview" && item) {
                     mediaViewerModal.openFile(item.path, splitContainer.activeModel);
+                } else if (action === "openInAtlas" && item) {
+                    fileViewerModal.openFile(item.path);
                 } else if (action === "open" && item) {
                     if (item.isDir) {
                         window.setActiveDirectory(item.path);
@@ -512,6 +632,7 @@ ApplicationWindow {
         // Operations & Background Activity Modal
         OperationsModal {
             id: operationsModal
+            bottomInset: window.height - statusBar.mapToItem(null, 0, 0).y + Tokens.spacing.small
         }
 
         // Permanent Delete Confirmation Modal
@@ -530,20 +651,6 @@ ApplicationWindow {
             id: runFileModal
         }
 
-        // Places & Devices Management Modal
-        PlacesManageModal {
-            id: placesManageModal
-            onEditPlaceRequested: (idx, name, path, iconName, custom) => {
-                editPlaceModal.targetIndex = idx;
-                editPlaceModal.placeName = name;
-                editPlaceModal.placePath = path;
-                editPlaceModal.selectedIcon = iconName;
-                editPlaceModal.isCustom = custom;
-                editPlaceModal.reopenManager = true;
-                editPlaceModal.expanded = true;
-            }
-        }
-
         // Edit Place Modal
         EditPlaceModal {
             id: editPlaceModal
@@ -553,15 +660,16 @@ ApplicationWindow {
             onExpandedChanged: {
                 if (!expanded && reopenManager) {
                     reopenManager = false;
-                    placesManageModal.expanded = true;
+                    preferencesModal.openPage(preferencesModal.placesPage);
                 }
             }
 
+            // By path: places hidden from the sidebar have no row to point at.
             onAccepted: (idx, name, iconName) => {
-                PlacesModel.updatePlace(idx, name, iconName);
+                PlacesModel.updatePlaceByPath(placePath, name, iconName);
             }
             onRemoveRequested: idx => {
-                PlacesModel.removeBookmark(idx);
+                PlacesModel.removePlaceByPath(placePath);
             }
         }
 
@@ -628,7 +736,7 @@ ApplicationWindow {
                 FileOperations.emptyTrash();
             }
             onManageRequested: {
-                placesManageModal.expanded = true;
+                preferencesModal.openPage(preferencesModal.placesPage);
             }
         }
 
@@ -658,8 +766,106 @@ ApplicationWindow {
             id: mediaViewerModal
         }
 
+        // Text, PDF and archive viewers.
+        FileViewerModal {
+            id: fileViewerModal
+
+            onShowFolderRequested: path => window.setActiveDirectory(path)
+        }
+
+        // The address-bar editor, the subfolder search and the footer filter
+        // close on a click elsewhere. A click on a file keeps a search, so a
+        // result can be picked; the click itself always goes through.
+        MouseArea {
+            id: floatingDismiss
+
+            readonly property bool modalOpen: mediaViewerModal.expanded || fileViewerModal.expanded || newItemModal.expanded || editPlaceModal.expanded || compressModal.expanded || openWithModal.expanded || preferencesModal.expanded || mediaToolsModal.expanded || runnerGameModal.isOpen || vectorBloomOverlay.isOpen
+
+            // Whether the point is on a file: any visible item under it that
+            // carries a file entry, not only the topmost one.
+            function onFile(gx: real, gy: real): bool {
+                const walk = item => {
+                    if (!item.visible)
+                        return false;
+                    const p = item.mapFromItem(null, gx, gy);
+                    if (item.clip && (p.x < 0 || p.y < 0 || p.x >= item.width || p.y >= item.height))
+                        return false;
+                    const hit = p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height;
+                    if (hit && item.modelData !== undefined && item.modelData !== null && item.modelData.path !== undefined)
+                        return true;
+                    for (const child of item.children) {
+                        if (walk(child))
+                            return true;
+                    }
+                    return false;
+                };
+                return walk(splitContainer);
+            }
+
+            // Closes the innermost open one; false if none was open.
+            function dismissOne(): bool {
+                if (!enabled)
+                    return false;
+                if (navBar.isEditingPath && navBar.showSuggestions)
+                    navBar.showSuggestions = false;
+                else if (navBar.isEditingPath)
+                    navBar.cancelAddressEdit();
+                else if (navBar.isDeepSearching)
+                    navBar.closeDeepSearch();
+                else if (searchWrapper.open)
+                    footerSearch.close();
+                else
+                    return false;
+                return true;
+            }
+
+            function insideFooter(gx: real, gy: real): bool {
+                const p = footerSearch.mapFromItem(null, gx, gy);
+                return p.x >= 0 && p.y >= 0 && p.x < footerSearch.width && p.y < footerSearch.height;
+            }
+
+            anchors.fill: parent
+            z: 1000
+            enabled: !modalOpen && (navBar.isEditingPath || navBar.isDeepSearching || searchWrapper.open)
+            acceptedButtons: Qt.AllButtons
+            propagateComposedEvents: true
+
+            onPressed: mouse => {
+                mouse.accepted = false;
+                const g = mapToItem(null, mouse.x, mouse.y);
+                if (navBar.ownsPoint(g.x, g.y))
+                    return;
+                if (navBar.isEditingPath) {
+                    navBar.cancelAddressEdit();
+                    return;
+                }
+                const file = onFile(g.x, g.y);
+                if (navBar.isDeepSearching && !file)
+                    navBar.closeDeepSearch();
+                if (searchWrapper.open && !insideFooter(g.x, g.y) && !file)
+                    footerSearch.close();
+            }
+        }
+
+        // Esc closes them too, wherever the keyboard focus went.
+        Shortcut {
+            sequences: ["Escape"]
+            context: Qt.ApplicationShortcut
+            enabled: floatingDismiss.enabled
+            onActivated: floatingDismiss.dismissOne()
+        }
+
         // Preferences / Settings Modal
         PreferencesModal {
+            onEditPlaceRequested: (idx, name, path, iconName, custom) => {
+                editPlaceModal.targetIndex = idx;
+                editPlaceModal.placeName = name;
+                editPlaceModal.placePath = path;
+                editPlaceModal.selectedIcon = iconName;
+                editPlaceModal.isCustom = custom;
+                editPlaceModal.reopenManager = true;
+                editPlaceModal.expanded = true;
+            }
             id: preferencesModal
         }
 
@@ -700,6 +906,9 @@ ApplicationWindow {
             }
         }
 
+        // KIO's questions (conflicts, host keys, SSL) asked in Atlas's style.
+        KioPromptModal {}
+
         VectorBloomOverlay {
             id: vectorBloomOverlay
         }
@@ -710,7 +919,7 @@ ApplicationWindow {
 
         AppShortcut {
             actionId: "view.previewMedia"
-            active: !mediaViewerModal.expanded && !newItemModal.expanded && !editPlaceModal.expanded && !placesManageModal.expanded && !compressModal.expanded && !openWithModal.expanded && !preferencesModal.expanded && !mediaToolsModal.expanded && !runnerGameModal.isOpen && !vectorBloomOverlay.isOpen
+            active: !mediaViewerModal.expanded && !fileViewerModal.expanded && !newItemModal.expanded && !editPlaceModal.expanded && !compressModal.expanded && !openWithModal.expanded && !preferencesModal.expanded && !mediaToolsModal.expanded && !runnerGameModal.isOpen && !vectorBloomOverlay.isOpen
             onActivated: {
                 let paths = splitContainer.selectedPaths;
                 if (paths && paths.length > 0) {
@@ -902,7 +1111,12 @@ ApplicationWindow {
 
         AppShortcut {
             actionId: "nav.search"
-            onActivated: navBar.openSearch()
+            onActivated: footerSearch.open("")
+        }
+
+        AppShortcut {
+            actionId: "nav.searchSubfolders"
+            onActivated: navBar.openDeepSearch()
         }
 
         AppShortcut {

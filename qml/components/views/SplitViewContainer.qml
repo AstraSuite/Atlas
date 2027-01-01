@@ -10,6 +10,7 @@ StyledRect {
     required property var activeTab
     property real zoomSize: 80
     property string searchQuery: ""
+    property bool searchSubfolders: false
     readonly property bool isSplit: activeTab && activeTab.isSplit
     readonly property int activePane: activeTab ? activeTab.activePane : 0
     property real splitRatio: 0.5
@@ -128,11 +129,21 @@ StyledRect {
     signal itemOpened(var item, int pane)
     signal itemOpenedInNewTab(var item)
 
-    color: Colours.tPalette.m3surfaceContainer
+    // Outside TTY the window frame's cutout is the view's edge: nothing here
+    // paints, or a second rounded outline shows inside the first.
+    color: Colours.tty ? Colours.tPalette.m3surfaceContainer : "transparent"
+
+    // Where the gap between the panes is, in this item's coordinates: the
+    // window frame fills it, so each pane reads as a container of its own.
+    readonly property real dividerX: panes.x + pane1.width
+    readonly property real dividerWidth: resizer.width
+    readonly property bool resizing: resizeMouse.pressed
 
     Item {
+        id: panes
+
         anchors.fill: parent
-        anchors.margins: Tokens.padding.extraSmall
+        anchors.margins: Colours.tty ? Tokens.padding.extraSmall : 0
         // room for the TTY boxes' titles, which rise above their top edge
         anchors.topMargin: Colours.tty ? 12 : Tokens.padding.extraSmall
 
@@ -144,8 +155,16 @@ StyledRect {
             anchors.bottom: parent.bottom
             width: root.isSplit ? Math.max(120, Math.min(parent.width - 120, (parent.width - resizer.width) * root.splitRatio)) : parent.width
 
-            radius: Tokens.rounding.large
-            color: Colours.tPalette.m3surface
+            // Eases when splitting and unsplitting, follows a drag directly.
+            Behavior on width {
+                enabled: !resizeMouse.pressed
+                Anim {
+                    type: Anim.DefaultSpatial
+                }
+            }
+
+            radius: Tokens.rounding.largeIncreased
+            color: Colours.tty ? Colours.tPalette.m3surface : "transparent"
             clip: true
 
             // Active Pane Low-Profile Top Accent Bar
@@ -168,6 +187,7 @@ StyledRect {
                 id: mainModel
                 path: root.activeTab ? root.activeTab.currentPath : ""
                 searchQuery: (root.isSplit && root.activePane === 1) ? "" : root.searchQuery
+                searchSubfolders: root.searchSubfolders
                 showHidden: AppController.showHidden
                 caseSensitiveSort: AppController.caseSensitiveSort
                 showDirsFirst: AppController.showDirsFirst
@@ -199,6 +219,7 @@ StyledRect {
                 visible: mainModel.count === 0 && !mainModel.isLoading
                 path: root.activeTab ? root.activeTab.currentPath : ""
                 isSearching: mainModel.isSearching
+                errorString: mainModel.errorString
                 searchQuery: (root.isSplit && root.activePane === 1) ? "" : root.searchQuery
                 onCreateFolder: {
                     if (root.activeTab) root.activeTab.activePane = 0;
@@ -218,18 +239,23 @@ StyledRect {
             anchors.left: pane1.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            width: 8
+            width: Tokens.padding.medium
             z: 20
 
-            Rectangle {
+            // A grip that shows on hover, on the frame between the panes.
+            StyledRect {
                 anchors.centerIn: parent
-                width: 2
-                height: parent.height - 16
-                radius: 1
-                color: Colours.palette.m3primary
-                opacity: (resizeMouse.containsMouse || resizeMouse.drag.active) ? 1.0 : 0.65
+                width: 4
+                height: 48
+                radius: Tokens.rounding.full
+                color: Colours.palette.m3outline
+                opacity: resizeMouse.containsMouse || resizeMouse.pressed ? 1 : 0
 
-                Behavior on opacity { Anim { type: Anim.FastEffects } }
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
             }
 
             MouseArea {
@@ -268,8 +294,8 @@ StyledRect {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
 
-            radius: Tokens.rounding.large
-            color: Colours.tPalette.m3surface
+            radius: Tokens.rounding.largeIncreased
+            color: Colours.tty ? Colours.tPalette.m3surface : "transparent"
             clip: true
 
             // Active Pane Low-Profile Top Accent Bar
@@ -292,6 +318,7 @@ StyledRect {
                 id: splitModel
                 path: (root.activeTab && root.activeTab.splitPath) ? root.activeTab.splitPath : ""
                 searchQuery: (root.isSplit && root.activePane === 1) ? root.searchQuery : ""
+                searchSubfolders: root.searchSubfolders
                 showHidden: AppController.showHidden
                 caseSensitiveSort: AppController.caseSensitiveSort
                 showDirsFirst: AppController.showDirsFirst
@@ -323,6 +350,7 @@ StyledRect {
                 visible: splitModel.count === 0 && !splitModel.isLoading
                 path: (root.activeTab && root.activeTab.splitPath) ? root.activeTab.splitPath : ""
                 isSearching: splitModel.isSearching
+                errorString: splitModel.errorString
                 searchQuery: (root.isSplit && root.activePane === 1) ? root.searchQuery : ""
                 onCreateFolder: {
                     if (root.activeTab) root.activeTab.activePane = 1;

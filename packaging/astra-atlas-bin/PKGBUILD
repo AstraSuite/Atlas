@@ -1,4 +1,5 @@
 # Maintainer: Dan Griffiths <me at evertiro dot com>
+# Maintainer: DiM
 
 pkgname=astra-atlas-bin
 _pkgname=astra-atlas
@@ -9,23 +10,31 @@ arch=('x86_64')
 url='https://github.com/AstraSuite/Atlas'
 license=('GPL-3.0-only')
 depends=(
-	'gcc-libs'
+	'libgcc'
+	'libstdc++'
 	'glibc'
+	'kbookmarks'
+	'kcoreaddons'
+	'kfilemetadata'
+	'kio'
+	'kservice'
 	'qt6-base'
 	'qt6-declarative'
 	'qt6-multimedia'
 	'qt6-svg'
+	'solid'
 )
 optdepends=(
+	'qt6-webengine: viewing PDFs inside Atlas (QtPdf)'
 	'caelestia-cli: dynamic color scheme syncing with Caelestia'
 	'exiv2: editing the EXIF comment of a photo'
 	'ffmpeg: integrated video and audio manipulation'
-	'gvfs: remote network filesystem mounting'
+	'kio-extras: sftp, smb and other network locations, MTP phones, and browsing archives inside Atlas'
 	'git: inline repository status and branch tracking'
 	'imagemagick: integrated image conversion and manipulation'
-	'papirus-folders: dynamic folder color'
-	'papirus-icon-theme: dynamic folder color'
-	'udisks2: external drive management'
+	'papirus-folders: optional live folder colours when Papirus is the icon theme'
+	'papirus-icon-theme: optional, for live folder colours'
+	'udisks2: mounting and ejecting external drives'
 	'xdg-desktop-portal: desktop portal integration'
 	'xdg-utils: default application launching'
 	'bzip2: archive extraction and compression'

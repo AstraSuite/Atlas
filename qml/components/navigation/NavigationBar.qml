@@ -10,13 +10,19 @@ StyledRect {
     required property var activeTab
     property int activePane: activeTab ? activeTab.activePane : 0
     property bool isEditingPath: false
-    property bool isSearching: false
     property bool isFiltering: false
-    property string searchText: ""
     property string filterText: ""
     property var pathSuggestions: []
     property int selectedSuggestionIndex: -1
     property bool showSuggestions: false
+    // The subfolder search, typed in the address bar. The footer field only
+    // filters the open folder.
+    property bool isDeepSearching: false
+    // Shown as a check beside the menu's Preview Panel entry.
+    property bool previewOpen: false
+    property string deepQuery: ""
+    // The location pill's height, for the tab track under it.
+    readonly property real locationHeight: location.implicitHeight
 
     readonly property string ghostCompletionText: {
         if (!root.isEditingPath || !pathInput.text || pathInput.text.length === 0) return "";
@@ -34,6 +40,50 @@ StyledRect {
         return "";
     }
 
+    readonly property var crumbs: {
+        if (!root.activeTab) return [];
+        let current = (root.activePane === 1 && root.activeTab.isSplit) ? root.activeTab.splitPath : root.activeTab.currentPath;
+        if (!current) return [];
+        let home = FileUtils.home;
+
+        if (current.startsWith("recent:")) {
+            return [{ name: qsTr("Recent"), path: current, icon: "history" }];
+        } else if (current.indexOf("/.local/share/Trash") !== -1 || current.indexOf("trash:") !== -1) {
+            return [{ name: qsTr("Trash"), path: current, icon: "delete" }];
+        } else if (current === home) {
+            return [{ name: qsTr("Home"), path: home, icon: "home" }];
+        } else if (current.startsWith(home + "/")) {
+            let rel = current.substring(home.length + 1);
+            let parts = rel.split("/").filter(s => s.length > 0);
+            let list = [{ name: qsTr("Home"), path: home, icon: "home" }];
+            let accum = home;
+            for (let part of parts) {
+                accum += "/" + part;
+                list.push({ name: part, path: accum, icon: "" });
+            }
+            return list;
+        } else {
+            let parts = current.split("/").filter(s => s.length > 0);
+            let list = [{ name: qsTr("Root"), path: "/", icon: "hard_drive" }];
+            let accum = "";
+            for (let part of parts) {
+                accum += "/" + part;
+                list.push({ name: part, path: accum, icon: "" });
+            }
+            return list;
+        }
+    }
+
+    function goToCrumb(index) {
+        const crumb = crumbs[index];
+        if (!crumb || !activeTab)
+            return;
+        if (activePane === 1 && activeTab.isSplit)
+            activeTab.splitPath = crumb.path;
+        else
+            activeTab.currentPath = crumb.path;
+    }
+
     function updateSuggestions() {
         if (!isEditingPath) {
             showSuggestions = false;
@@ -44,6 +94,33 @@ StyledRect {
         selectedSuggestionIndex = -1;
         showSuggestions = pathSuggestions.length > 0;
     }
+
+    // Rebuilds the menu's items from the suggestions, at most eight.
+    onPathSuggestionsChanged: {
+        const old = suggestionsMenu.items.slice();
+        const made = [];
+        for (let i = 0; i < Math.min(pathSuggestions.length, 8); i++) {
+            const s = pathSuggestions[i];
+            made.push(suggestionItem.createObject(root, {
+                text: s.displayPath,
+                icon: s.icon || (s.isDir ? "folder" : "description"),
+                trailingIcon: s.isDir ? "chevron_right" : "",
+                value: i
+            }));
+        }
+        suggestionsMenu.items = made;
+        for (const o of old)
+            o.destroy();
+        syncSuggestionsMenu();
+    }
+
+    // Set, not bound: the menu closes itself when an item is picked.
+    function syncSuggestionsMenu() {
+        suggestionsMenu.expanded = isEditingPath && showSuggestions && suggestionsMenu.items.length > 0;
+    }
+
+    onShowSuggestionsChanged: syncSuggestionsMenu()
+    onIsEditingPathChanged: syncSuggestionsMenu()
 
     function applySuggestion(index) {
         if (index < 0 || index >= pathSuggestions.length) return;
@@ -96,12 +173,12 @@ StyledRect {
     signal createNewFolder()
     signal createNewFile()
     signal reload()
-    signal searchRequested(string query)
     signal filterRequested(string filter)
     signal preferencesRequested()
+    signal managePlacesRequested()
     signal specialProtocolInvoked(int protocolId)
 
-    implicitHeight: 48
+    implicitHeight: location.implicitHeight + Tokens.padding.medium * 2
     color: Colours.tPalette.m3surfaceContainer
     radius: Tokens.rounding.large
     z: (root.isEditingPath && root.showSuggestions) ? 500 : 10
@@ -116,26 +193,6 @@ StyledRect {
         z: -1
     }
 
-    // Navigating away ends an active search: the filter is bound to the old
-    // directory, so leaving it set would show a stale "searching" state (and
-    // make Backspace clear the filter instead of going up).
-    onActiveTabChanged: {
-        if (root.isSearching || root.searchText.length > 0)
-            root.clearSearch();
-    }
-
-    Connections {
-        target: root.activeTab
-        function onCurrentPathChanged() {
-            if (root.isSearching || root.searchText.length > 0)
-                root.clearSearch();
-        }
-        function onSplitPathChanged() {
-            if (root.isSearching || root.searchText.length > 0)
-                root.clearSearch();
-        }
-    }
-
     RowLayout {
         id: navRow
 
@@ -145,252 +202,290 @@ StyledRect {
         spacing: Tokens.spacing.extraSmall
         z: 10
 
-        // Back Button
-        Item {
-            implicitWidth: 32
-            implicitHeight: 32
-
-            StyledRect {
-                anchors.fill: parent
-                radius: Tokens.rounding.full
-                color: (root.activeTab && root.activeTab.canGoBack && backHover.containsMouse) ? Colours.tPalette.m3surfaceContainerHighest : Qt.alpha(Colours.tPalette.m3surfaceContainerHighest, 0)
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "arrow_back"
-                    color: (root.activeTab && root.activeTab.canGoBack) ? Colours.palette.m3onSurface : Colours.palette.m3outline
-                    fontStyle: Tokens.font.icon.small
-                }
-
-                MouseArea {
-                    id: backHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: (root.activeTab && root.activeTab.canGoBack) ? Qt.PointingHandCursor : undefined
-                    onClicked: if (root.activeTab && root.activeTab.canGoBack) root.activeTab.goBack()
-                }
-
-                StyledToolTip {
-                    text: qsTr("Back (Alt+Left)")
-                    visible: backHover.containsMouse
-                }
-            }
+        NavButton {
+            icon: "arrow_back"
+            tip: qsTr("Back (Alt+Left)")
+            disabled: !root.activeTab || !root.activeTab.canGoBack
+            onClicked: root.activeTab.goBack()
         }
-
-        // Forward Button
-        Item {
-            implicitWidth: 32
-            implicitHeight: 32
-
-            StyledRect {
-                anchors.fill: parent
-                radius: Tokens.rounding.full
-                color: (root.activeTab && root.activeTab.canGoForward && fwdHover.containsMouse) ? Colours.tPalette.m3surfaceContainerHighest : Qt.alpha(Colours.tPalette.m3surfaceContainerHighest, 0)
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "arrow_forward"
-                    color: (root.activeTab && root.activeTab.canGoForward) ? Colours.palette.m3onSurface : Colours.palette.m3outline
-                    fontStyle: Tokens.font.icon.small
-                }
-
-                MouseArea {
-                    id: fwdHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: (root.activeTab && root.activeTab.canGoForward) ? Qt.PointingHandCursor : undefined
-                    onClicked: if (root.activeTab && root.activeTab.canGoForward) root.activeTab.goForward()
-                }
-
-                StyledToolTip {
-                    text: qsTr("Forward (Alt+Right)")
-                    visible: fwdHover.containsMouse
-                }
-            }
+        NavButton {
+            icon: "arrow_forward"
+            tip: qsTr("Forward (Alt+Right)")
+            disabled: !root.activeTab || !root.activeTab.canGoForward
+            onClicked: root.activeTab.goForward()
         }
-
-        // Up Button
-        Item {
-            implicitWidth: 32
-            implicitHeight: 32
-
-            StyledRect {
-                anchors.fill: parent
-                radius: Tokens.rounding.full
-                color: upHover.containsMouse ? Colours.tPalette.m3surfaceContainerHighest : Qt.alpha(Colours.tPalette.m3surfaceContainerHighest, 0)
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "arrow_upward"
-                    color: Colours.palette.m3onSurface
-                    fontStyle: Tokens.font.icon.small
-                }
-
-                MouseArea {
-                    id: upHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: if (root.activeTab) root.activeTab.goUp()
-                }
-
-                StyledToolTip {
-                    text: qsTr("Up (Alt+Up)")
-                    visible: upHover.containsMouse
-                }
-            }
-        }
-
         // Path & Breadcrumbs Bar / Search Bar
         StyledRect {
+            id: location
+
             Layout.fillWidth: true
-            implicitHeight: 30
+            Layout.leftMargin: Tokens.spacing.small - navRow.spacing
+            Layout.rightMargin: Tokens.spacing.small - navRow.spacing
+            implicitHeight: crumbClip.implicitHeight + Tokens.padding.extraSmall * 2
             z: (root.isEditingPath && root.showSuggestions) ? 500 : 1
 
             radius: Tokens.rounding.full
             color: Colours.tPalette.m3surfaceContainerHigh
-            border.color: (root.isEditingPath || root.isSearching) ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3primary, 0)
-            border.width: (root.isEditingPath || root.isSearching) ? 1.5 : 0
+            border.color: root.isEditingPath || root.isDeepSearching ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3primary, 0)
+            border.width: root.isEditingPath || root.isDeepSearching ? 1.5 : 0
 
-            // Normal Breadcrumbs Mode
-            Flickable {
-                id: crumbFlick
+            Behavior on border.color {
+                CAnim {}
+            }
+
+            // Path segments, drawn as caelestia-shell's HeaderBar draws them:
+            // a ButtonRow of round TextButtons, the current folder filled.
+            //
+            // A path too long for the bar slides left inside this clip, so the
+            // current folder and the edit button stay in view.
+            Item {
+                id: crumbClip
 
                 anchors.fill: parent
-                anchors.leftMargin: Tokens.padding.small
-                anchors.rightMargin: Tokens.padding.small
-                visible: !root.isEditingPath && !root.isSearching
+                anchors.margins: Tokens.padding.extraSmall
+                anchors.rightMargin: Tokens.padding.extraSmall + barButtons.width + Tokens.spacing.extraSmall
+                implicitHeight: pathComponents.implicitHeight
+                clip: pathComponents.width > width
 
-                clip: true
-                contentWidth: crumbRow.width
-                contentHeight: height
-                flickableDirection: Flickable.HorizontalFlick
-                boundsBehavior: Flickable.StopAtBounds
+            ButtonRow {
+                id: pathComponents
 
-                function pinToEnd(): void {
-                    contentX = Math.max(0, contentWidth - width);
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                x: parent.width - width
+                width: Math.max(parent.width, implicitWidth)
+                // Hidden by opacity, not visibility: an invisible ButtonRow
+                // measures no height and the pill would collapse.
+                opacity: root.isEditingPath || root.isDeepSearching ? 0 : 1
+                enabled: !root.isEditingPath && !root.isDeepSearching
+
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
                 }
 
-                onContentWidthChanged: pinToEnd()
-                onWidthChanged: pinToEnd()
+                spacing: Tokens.spacing.extraSmall
 
-                RowLayout {
-                    id: crumbRow
+                AnimatedRepeater {
+                    id: repeater
 
-                    height: crumbFlick.height
-                    width: Math.max(implicitWidth, crumbFlick.width)
-                    spacing: Tokens.spacing.extraSmall
+                    model: root.crumbs.length
 
-                    Repeater {
-                        id: breadcrumbRepeater
-                        model: {
-                            if (!root.activeTab) return [];
-                            let current = (root.activePane === 1 && root.activeTab.isSplit) ? root.activeTab.splitPath : root.activeTab.currentPath;
-                            if (!current) return [];
-                            let home = FileUtils.home;
+                    removeDuration: Tokens.anim.durations.expressiveSlowEffects
 
-                            if (current.startsWith("recent:")) {
-                                return [{ name: qsTr("Recent"), path: current, icon: "history" }];
-                            } else if (current.indexOf("/.local/share/Trash") !== -1 || current.indexOf("trash:") !== -1) {
-                                return [{ name: qsTr("Trash"), path: current, icon: "delete" }];
-                            } else if (current === home) {
-                                return [{ name: qsTr("Home"), path: home, icon: "home" }];
-                            } else if (current.startsWith(home + "/")) {
-                                let rel = current.substring(home.length + 1);
-                                let parts = rel.split("/").filter(s => s.length > 0);
-                                let list = [{ name: qsTr("Home"), path: home, icon: "home" }];
-                                let accum = home;
-                                for (let part of parts) {
-                                    accum += "/" + part;
-                                    list.push({ name: part, path: accum, icon: "" });
-                                }
-                                return list;
-                            } else {
-                                let parts = current.split("/").filter(s => s.length > 0);
-                                let list = [{ name: qsTr("Root"), path: "/", icon: "hard_drive" }];
-                                let accum = "";
-                                for (let part of parts) {
-                                    accum += "/" + part;
-                                    list.push({ name: part, path: accum, icon: "" });
-                                }
-                                return list;
+                    TextButton {
+                        id: folder
+
+                        required property int index
+                        readonly property bool ignoreLayout: AnimatedRepeater.removing // For ButtonRow
+
+                        Component.onCompleted: {
+                            text = root.crumbs[index] ? root.crumbs[index].name : "";
+                            label.animate = true;
+                        }
+
+                        isRound: true
+                        shapeMorph: true
+                        font: Tokens.font.label.medium
+                        horizontalPadding: Tokens.padding.large
+                        disabled: index === repeater.count - 1
+                        onClicked: root.goToCrumb(index)
+
+                        topLeftRadius: index === 0 ? Tokens.rounding.full : undefined
+                        bottomLeftRadius: index === 0 ? Tokens.rounding.full : undefined
+
+                        inactiveColour: Qt.alpha(Colours.palette.m3primaryContainer, 0)
+                        inactiveOnColour: Colours.palette.m3onSurfaceVariant
+                        disabledColour: Colours.palette.m3primaryContainer
+                        disabledOnColour: Colours.palette.m3onPrimaryContainer
+
+                        opacity: AnimatedRepeater.adding || AnimatedRepeater.removing ? 0 : 1
+
+                        Behavior on opacity {
+                            Anim {
+                                type: Anim.SlowEffects
                             }
                         }
 
-                        RowLayout {
-                            id: crumb
-                            required property var modelData
-                            required property int index
-                            spacing: Tokens.spacing.extraSmall
+                        Behavior on implicitWidth {
+                            enabled: !folder.AnimatedRepeater.adding
 
-                            readonly property bool isActiveSegment: crumb.index === (breadcrumbRepeater.count - 1)
+                            Anim {}
+                        }
 
-                            StyledRect {
-                                implicitHeight: 22
-                                implicitWidth: crumbContent.implicitWidth + Tokens.padding.small * 2
-                                radius: Tokens.rounding.full
-                                color: crumbMouse.containsMouse ? Colours.tPalette.m3surfaceContainerHighest : Qt.alpha(Colours.tPalette.m3surfaceContainerHighest, 0)
-
-                                MouseArea {
-                                    id: crumbMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (crumb.isActiveSegment) {
-                                            root.openAddressEdit();
-                                        } else if (root.activeTab) {
-                                            if (root.activePane === 1 && root.activeTab.isSplit) {
-                                                root.activeTab.splitPath = crumb.modelData.path;
-                                            } else {
-                                                root.activeTab.currentPath = crumb.modelData.path;
-                                            }
-                                        }
-                                    }
-                                }
-
-                                RowLayout {
-                                    id: crumbContent
-                                    anchors.centerIn: parent
-                                    spacing: 4
-
-                                    MaterialIcon {
-                                        visible: crumb.modelData.icon.length > 0
-                                        text: crumb.modelData.icon
-                                        fill: 1
-                                        fontStyle: Tokens.font.icon.small
-                                        color: crumb.isActiveSegment ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
-                                    }
-
-                                    StyledText {
-                                        text: crumb.modelData.name
-                                        color: crumb.isActiveSegment ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
-                                        font: Tokens.font.body.builders.small.weight(Font.Bold).build()
-                                    }
-                                }
+                        Connections {
+                            function onCrumbsChanged(): void {
+                                const crumb = root.crumbs[folder.index];
+                                if (crumb !== undefined)
+                                    folder.text = crumb.name;
                             }
 
+                            target: root
+                        }
+                    }
+                }
+
+                // The free space after the path opens the address editor.
+                // ButtonRow reads fillWidth, not Layout.fillWidth; without it
+                // this area had no width and the path couldn't be edited.
+                Item {
+                    id: addressEditArea
+
+                    property bool fillWidth: true
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.IBeamCursor
+                        onClicked: root.openAddressEdit()
+                    }
+
+                    // Says the space can be typed in; hidden when the path
+                    // leaves too little room for it.
+                    RowLayout {
+                        id: addressHint
+
+                        readonly property string keys: (ShortcutManager.bindings["nav.address"] || [])[0] || ""
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: Tokens.padding.small
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Tokens.spacing.small
+                        visible: parent.width >= implicitWidth + Tokens.padding.large * 2
+
+                        StyledText {
+                            text: qsTr("Type a path")
+                            color: Colours.palette.m3outline
+                            font: Tokens.font.label.medium
+                        }
+
+                        StyledRect {
+                            visible: addressHint.keys.length > 0
+                            implicitWidth: keyLabel.implicitWidth + Tokens.padding.small * 2
+                            implicitHeight: keyLabel.implicitHeight + Tokens.padding.extraSmall
+                            radius: Tokens.rounding.small
+                            color: Colours.tPalette.m3surfaceContainerHighest
+
                             StyledText {
-                                text: "/"
+                                id: keyLabel
+
+                                anchors.centerIn: parent
+                                text: addressHint.keys
                                 color: Colours.palette.m3onSurfaceVariant
-                                font: Tokens.font.body.builders.small.weight(Font.Bold).build()
-                                visible: crumb.index < (breadcrumbRepeater.count - 1)
+                                font: Tokens.font.label.small
                             }
                         }
                     }
+                }
+            }
+            }
 
-                    // Clickable blank area to edit path
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
+            // Edit the path (B). While editing, the edit button confirms.
+            Row {
+                id: barButtons
 
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.IBeamCursor
-                            onClicked: {
-                                root.openAddressEdit();
-                            }
+                anchors.right: parent.right
+                anchors.rightMargin: Tokens.padding.extraSmall
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Tokens.spacing.extraSmall
+
+                IconButton {
+                    id: editButton
+
+                    visible: !root.isDeepSearching
+                    implicitHeight: {
+                        const h = location.height - Tokens.padding.extraSmall * 2;
+                        return h - (h % 2);
+                    }
+
+                    type: root.isEditingPath ? IconButton.Filled : IconButton.Text
+                    isRound: true
+                    icon: root.isEditingPath ? "check" : "edit"
+                    font: Tokens.font.icon.small
+                    onClicked: root.isEditingPath ? root.commitPath() : root.openAddressEdit()
+
+                    StyledToolTip {
+                        text: root.isEditingPath ? qsTr("Go to location (Enter)") : qsTr("Edit path (%1)").arg(addressHint.keys)
+                        visible: editButton.hovered
+                    }
+                }
+            }
+
+            // Subfolder search field
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Tokens.padding.medium
+                anchors.rightMargin: Tokens.padding.extraSmall + barButtons.width + Tokens.spacing.small
+                // Fades and slides in over the breadcrumbs.
+                opacity: root.isDeepSearching ? 1 : 0
+                visible: opacity > 0
+                transform: Translate {
+                    x: root.isDeepSearching ? 0 : Tokens.padding.large
+
+                    Behavior on x {
+                        Anim {
+                            type: Anim.DefaultSpatial
                         }
+                    }
+                }
+                spacing: Tokens.spacing.small
+
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
+
+                MaterialIcon {
+                    text: "search"
+                    color: Colours.palette.m3primary
+                    fontStyle: Tokens.font.icon.small
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    TextInput {
+                        id: deepInput
+
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Colours.palette.m3onSurface
+                        selectionColor: Colours.palette.m3primaryContainer
+                        selectedTextColor: Colours.palette.m3onPrimaryContainer
+                        font: Tokens.font.body.small
+                        selectByMouse: true
+                        cursorVisible: activeFocus
+                        clip: true
+
+                        // Each change restarts the search, so wait for a pause.
+                        onTextChanged: deepDelay.restart()
+
+                        Keys.onReturnPressed: root.deepSelectFirst()
+                        Keys.onEnterPressed: root.deepSelectFirst()
+                        Keys.onDownPressed: if (typeof splitContainer !== "undefined" && splitContainer) splitContainer.stepSelection(1)
+                        Keys.onUpPressed: if (typeof splitContainer !== "undefined" && splitContainer) splitContainer.stepSelection(-1)
+                        Keys.onEscapePressed: root.closeDeepSearch()
+
+                        Timer {
+                            id: deepDelay
+
+                            interval: 250
+                            onTriggered: root.deepQuery = deepInput.text.trim()
+                        }
+                    }
+
+                    StyledText {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: deepInput.text.length === 0
+                        text: qsTr("Search %1 and its subfolders").arg(root.crumbs.length > 0 ? root.crumbs[root.crumbs.length - 1].name : qsTr("this folder"))
+                        color: Colours.palette.m3outline
+                        font: deepInput.font
+                        elide: Text.ElideRight
                     }
                 }
             }
@@ -398,10 +493,27 @@ StyledRect {
             // Editable Address Bar
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Tokens.padding.small
-                anchors.rightMargin: Tokens.padding.small
-                visible: root.isEditingPath && !root.isSearching
+                anchors.leftMargin: Tokens.padding.medium
+                anchors.rightMargin: Tokens.padding.extraSmall + barButtons.width + Tokens.spacing.small
+                // Fades and slides in over the breadcrumbs.
+                opacity: root.isEditingPath ? 1 : 0
+                visible: opacity > 0
+                transform: Translate {
+                    x: root.isEditingPath ? 0 : Tokens.padding.large
+
+                    Behavior on x {
+                        Anim {
+                            type: Anim.DefaultSpatial
+                        }
+                    }
+                }
                 spacing: Tokens.spacing.small
+
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
 
                 MaterialIcon {
                     text: "folder"
@@ -524,585 +636,233 @@ StyledRect {
                     }
                 }
 
-                // Clear Button
-                Item {
-                    implicitWidth: 22
-                    implicitHeight: 22
+                IconButton {
+                    id: cancelEditButton
 
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: "backspace"
-                        color: Colours.palette.m3onSurfaceVariant
-                        fontStyle: Tokens.font.icon.small
-                    }
-
-                    MouseArea {
-                        id: clearPathHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            pathInput.text = "";
-                            root.updateSuggestions();
-                        }
-                    }
+                    type: IconButton.Text
+                    isRound: true
+                    icon: "close"
+                    font: Tokens.font.icon.small
+                    onClicked: root.cancelAddressEdit()
 
                     StyledToolTip {
-                        text: qsTr("Clear")
-                        visible: clearPathHover.containsMouse
-                    }
-                }
-
-                // Dropdown Chevron
-                Item {
-                    implicitWidth: 22
-                    implicitHeight: 22
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: root.showSuggestions ? "expand_less" : "expand_more"
-                        color: Colours.palette.m3onSurfaceVariant
-                        fontStyle: Tokens.font.icon.small
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.showSuggestions = !root.showSuggestions;
-                            if (root.showSuggestions) root.updateSuggestions();
-                        }
-                    }
-                }
-
-                // Accept Button
-                Item {
-                    implicitWidth: 22
-                    implicitHeight: 22
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: "check"
-                        color: Colours.palette.m3onSurfaceVariant
-                        fontStyle: Tokens.font.icon.small
-                    }
-
-                    MouseArea {
-                        id: acceptPathHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.commitPath();
-                        }
-                    }
-
-                    StyledToolTip {
-                        text: qsTr("Go to location")
-                        visible: acceptPathHover.containsMouse
+                        text: qsTr("Cancel (Esc)")
+                        visible: cancelEditButton.hovered
                     }
                 }
             }
 
-            // Autocompletion Suggestions Dropdown Popup
-            StyledRect {
-                id: suggestionsPopup
-                visible: root.isEditingPath && root.showSuggestions && root.pathSuggestions.length > 0 && !root.isSearching
-                z: 300
-                y: parent.height + 4
-                anchors.left: parent.left
-                width: Math.max(parent.width, 360)
-                implicitHeight: Math.min(suggestionsList.contentHeight + Tokens.padding.extraSmall * 2, 240)
-                radius: Tokens.rounding.large
-                color: Colours.palette.m3surfaceContainerLow
-                border.color: Colours.palette.m3outlineVariant
-                border.width: 1
+        }
 
-                ListView {
-                    id: suggestionsList
-                    anchors.fill: parent
-                    anchors.margins: Tokens.padding.extraSmall
-                    clip: true
-                    model: root.pathSuggestions
-                    spacing: 2
+        // Path suggestions, in the same menu the split buttons use.
+        Menu {
+            id: suggestionsMenu
 
-                    ScrollBar.vertical: StyledScrollBar {
-                        flickable: suggestionsList
-                    }
-
-                    delegate: StyledRect {
-                        id: suggItem
-                        required property int index
-                        required property var modelData
-
-                        width: suggestionsList.width
-                        implicitHeight: 32
-                        radius: Tokens.rounding.small
-                        color: (root.selectedSuggestionIndex === index || suggHover.containsMouse) ? Colours.tPalette.m3surfaceContainerHigh : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Tokens.padding.small
-                            anchors.rightMargin: Tokens.padding.small
-                            spacing: Tokens.spacing.small
-
-                            MaterialIcon {
-                                text: suggItem.modelData.icon || (suggItem.modelData.isDir ? "folder" : "description")
-                                color: suggItem.modelData.isDir ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-                                fontStyle: Tokens.font.icon.small
-                            }
-
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: suggItem.modelData.displayPath
-                                font: Tokens.font.body.small
-                                color: Colours.palette.m3onSurface
-                                elide: Text.ElideMiddle
-                            }
-
-                            StyledText {
-                                visible: suggItem.modelData.isDir
-                                text: qsTr("Folder")
-                                font: Tokens.font.label.small
-                                color: Colours.palette.m3outline
-                            }
-                        }
-
-                        MouseArea {
-                            id: suggHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.applySuggestion(suggItem.index);
-                                pathInput.forceActiveFocus();
-                            }
-                            onDoubleClicked: {
-                                root.commitPath(suggItem.modelData.displayPath);
-                            }
-                        }
-                    }
-                }
-            }
-
-
-            // Search Bar
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Tokens.padding.medium
-                anchors.rightMargin: Tokens.padding.small
-                visible: root.isSearching
-                spacing: Tokens.spacing.small
-
-                MaterialIcon {
-                    text: "search"
-                    color: Colours.palette.m3primary
-                    fontStyle: Tokens.font.icon.small
-                }
-
-                TextInput {
-                    id: searchInput
-                    Layout.fillWidth: true
-                    color: Colours.palette.m3onSurface
-                    font: Tokens.font.body.small
-                    selectByMouse: true
-                    cursorVisible: focus
-                    text: root.searchText
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.IBeamCursor
-                        acceptedButtons: Qt.NoButton
-                    }
-
-                    onTextChanged: {
-                        root.searchText = text;
-                        root.searchRequested(text);
-                    }
-
-                    // "/" opens search; never let it leak into the query.
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Slash && event.modifiers === Qt.NoModifier) {
-                            event.accepted = true;
-                            return;
-                        }
-                        // Backspace on an empty query closes the filter instead
-                        // of being swallowed by the empty text field.
-                        if (event.key === Qt.Key_Backspace && searchInput.text.length === 0) {
-                            root.closeSearch();
-                            event.accepted = true;
-                            return;
-                        }
-                    }
-
-                    // Enter/arrows hand keyboard control to the results view so
-                    // search matches can be picked without a mouse.
-                    Keys.onReturnPressed: event => {
-                        root.searchSelectFirst();
-                        event.accepted = true;
-                    }
-
-                    Keys.onEnterPressed: event => {
-                        root.searchSelectFirst();
-                        event.accepted = true;
-                    }
-
-                    Keys.onDownPressed: event => {
-                        root.searchStep(1);
-                        event.accepted = true;
-                    }
-
-                    Keys.onUpPressed: event => {
-                        root.searchStep(-1);
-                        event.accepted = true;
-                    }
-
-                    Keys.onEscapePressed: event => {
-                        // Close the search field and hand focus back to the
-                        // results. The query is kept so the matches stay until
-                        // explicitly cleared (search toggle or clear button).
-                        root.isSearching = false;
-                        root.focusResultsView();
-                        event.accepted = true;
-                    }
-                }
-
-                Item {
-                    implicitWidth: 24
-                    implicitHeight: 24
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: "close"
-                        color: Colours.palette.m3onSurfaceVariant
-                        fontStyle: Tokens.font.icon.small
-                    }
-
-                    MouseArea {
-                        id: closeSearchHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            searchInput.text = "";
-                            root.searchText = "";
-                            root.isSearching = false;
-                            root.searchRequested("");
-                            if (typeof splitContainer !== "undefined" && splitContainer) {
-                                splitContainer.focusActiveView();
-                            }
-                        }
-                    }
-
-                    StyledToolTip {
-                        text: qsTr("Close search (Esc)")
-                        visible: closeSearchHover.containsMouse
-                    }
-                }
+            attachTo: location
+            minWidth: location.width
+            attachSideX: Menu.Left
+            thisSideX: Menu.Left
+            marginY: Tokens.spacing.small
+            modal: false
+            active: root.selectedSuggestionIndex >= 0 ? (items[root.selectedSuggestionIndex] ?? null) : null
+            onItemSelected: item => {
+                root.applySuggestion(item.value);
+                pathInput.forceActiveFocus();
             }
         }
 
-        // Search Toggle Button
-        Item {
-            implicitWidth: 32
-            implicitHeight: 32
+        Component {
+            id: suggestionItem
 
-            StyledRect {
-                anchors.fill: parent
-                radius: Tokens.rounding.full
-                color: root.isSearching ? Colours.palette.m3primaryContainer : (searchHover.containsMouse ? Colours.tPalette.m3surfaceContainerHighest : Qt.alpha(Colours.tPalette.m3surfaceContainerHighest, 0))
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "search"
-                    color: root.isSearching ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
-                    fontStyle: Tokens.font.icon.small
-                }
-
-                MouseArea {
-                    id: searchHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (root.isSearching) {
-                            root.closeSearch();
-                        } else {
-                            root.openSearch();
-                        }
-                    }
-                }
-
-                StyledToolTip {
-                    text: root.isSearching ? qsTr("Close search") : qsTr("Search (Ctrl+F)")
-                    visible: searchHover.containsMouse
-                }
-            }
+            MenuItem {}
         }
 
-        // Empty Trash Button
-        Item {
-            implicitWidth: emptyTrashContent.implicitWidth + 24
-            implicitHeight: 32
+        // Search subfolders: turns the address bar into a search field.
+        NavButton {
+            id: searchButton
+
+            type: IconButton.Tonal
+            isToggle: true
+            checked: root.isDeepSearching
+            icon: "search"
+            tip: root.isDeepSearching ? qsTr("Close search (Esc)") : qsTr("Search subfolders (%1)").arg((ShortcutManager.bindings["nav.searchSubfolders"] || [])[0] || "")
+            onClicked: root.isDeepSearching ? root.closeDeepSearch() : root.openDeepSearch()
+        }
+
+        IconTextButton {
             visible: {
                 if (!root.activeTab) return false;
                 let p = (root.activePane === 1 && root.activeTab.isSplit) ? root.activeTab.splitPath : root.activeTab.currentPath;
                 return p && (p.indexOf("/Trash") !== -1 || p.indexOf("trash:") !== -1);
             }
+            type: TextButton.Text
+            isRound: true
+            icon: "delete"
+            text: qsTr("Empty Trash")
+            font: Tokens.font.label.medium
+            inactiveOnColour: hovered ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+            onClicked: FileOperations.emptyTrash()
 
-            StyledRect {
-                anchors.fill: parent
-                radius: Tokens.rounding.full
-                color: emptyHover.containsMouse ? Colours.tPalette.m3surfaceContainerHighest : Qt.alpha(Colours.tPalette.m3surfaceContainerHighest, 0)
+            StyledToolTip {
+                text: qsTr("Empty all items in Trash")
+                visible: parent.hovered
+            }
+        }
+        // View mode as caelestia's split button: the left half steps to the
+        // next mode, the arrow lists them all.
+        SplitButton {
+            id: viewModeButton
 
-                RowLayout {
-                    id: emptyTrashContent
-                    anchors.centerIn: parent
-                    spacing: 6
+            readonly property int mode: root.activeTab ? root.activeTab.viewMode : 0
 
-                    MaterialIcon {
-                        text: "delete"
-                        fontStyle: Tokens.font.icon.small
-                        color: emptyHover.containsMouse ? Colours.palette.m3error : Colours.palette.m3onSurface
-                    }
+            Layout.alignment: Qt.AlignVCenter
+            type: SplitButton.Tonal
+            horizontalPadding: Tokens.padding.small
+            verticalPadding: Tokens.padding.extraSmall
+            disabled: !root.activeTab
 
-                    StyledText {
-                        text: qsTr("Empty Trash")
-                        font: Tokens.font.label.medium
-                        color: emptyHover.containsMouse ? Colours.palette.m3error : Colours.palette.m3onSurface
-                    }
+            active: menuItems[Math.max(0, Math.min(menuItems.length - 1, mode))]
+            stateLayer.onClicked: if (root.activeTab) root.activeTab.viewMode = (mode + 1) % menuItems.length
+            menu.onItemSelected: item => { if (root.activeTab) root.activeTab.viewMode = item.value; }
+
+            menuItems: [
+                MenuItem {
+                    icon: "grid_view"
+                    text: qsTr("Icons")
+                    activeText: ""
+                    value: 0
+                },
+                MenuItem {
+                    icon: "view_list"
+                    text: qsTr("Details")
+                    activeText: ""
+                    value: 1
+                },
+                MenuItem {
+                    icon: "view_compact"
+                    text: qsTr("Compact")
+                    activeText: ""
+                    value: 2
                 }
+            ]
 
-                MouseArea {
-                    id: emptyHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: FileOperations.emptyTrash()
-                }
-
-                StyledToolTip {
-                    text: qsTr("Empty all items in Trash")
-                    visible: emptyHover.containsMouse
-                }
+            StyledToolTip {
+                text: qsTr("View mode (Ctrl+1, Ctrl+2, Ctrl+3)")
+                visible: viewModeButton.stateLayer.containsMouse && !viewModeButton.expanded
             }
         }
 
-        // View Mode Switcher
-        StyledRect {
-            implicitHeight: 32
-            implicitWidth: 32 * 3 + 4
-            radius: Tokens.rounding.full
-            color: Colours.tPalette.m3surfaceContainerHigh
+        // Dolphin-style app menu: the less used window controls in one place.
+        NavButton {
+            id: appMenuButton
 
-            RowLayout {
-                anchors.fill: parent
-                spacing: 0
-
-                // Grid View
-                Item {
-                    implicitWidth: 32
-                    implicitHeight: 32
-
-                    StyledRect {
-                        anchors.fill: parent
-                        radius: Tokens.rounding.full
-                        color: (root.activeTab && root.activeTab.viewMode === 0) ? Colours.palette.m3secondaryContainer : (gridHover.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : Qt.alpha(Colours.palette.m3secondaryContainer, 0))
-
-                        MaterialIcon {
-                            anchors.centerIn: parent
-                            text: "grid_view"
-                            color: (root.activeTab && root.activeTab.viewMode === 0) ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
-                            fontStyle: Tokens.font.icon.small
-                        }
-
-                        MouseArea {
-                            id: gridHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: if (root.activeTab) root.activeTab.viewMode = 0
-                        }
-
-                        StyledToolTip {
-                            text: qsTr("Icons view (Ctrl+1)")
-                            visible: gridHover.containsMouse
-                        }
-                    }
-                }
-
-                // Details / List View
-                Item {
-                    implicitWidth: 32
-                    implicitHeight: 32
-
-                    StyledRect {
-                        anchors.fill: parent
-                        radius: Tokens.rounding.full
-                        color: (root.activeTab && root.activeTab.viewMode === 1) ? Colours.palette.m3secondaryContainer : (listHover.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : Qt.alpha(Colours.palette.m3secondaryContainer, 0))
-
-                        MaterialIcon {
-                            anchors.centerIn: parent
-                            text: "view_list"
-                            color: (root.activeTab && root.activeTab.viewMode === 1) ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
-                            fontStyle: Tokens.font.icon.small
-                        }
-
-                        MouseArea {
-                            id: listHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: if (root.activeTab) root.activeTab.viewMode = 1
-                        }
-
-                        StyledToolTip {
-                            text: qsTr("Details view (Ctrl+2)")
-                            visible: listHover.containsMouse
-                        }
-                    }
-                }
-
-                // Compact View
-                Item {
-                    implicitWidth: 32
-                    implicitHeight: 32
-
-                    StyledRect {
-                        anchors.fill: parent
-                        radius: Tokens.rounding.full
-                        color: (root.activeTab && root.activeTab.viewMode === 2) ? Colours.palette.m3secondaryContainer : (compactHover.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : Qt.alpha(Colours.palette.m3secondaryContainer, 0))
-
-                        MaterialIcon {
-                            anchors.centerIn: parent
-                            text: "view_compact"
-                            color: (root.activeTab && root.activeTab.viewMode === 2) ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
-                            fontStyle: Tokens.font.icon.small
-                        }
-
-                        MouseArea {
-                            id: compactHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: if (root.activeTab) root.activeTab.viewMode = 2
-                        }
-
-                        StyledToolTip {
-                            text: qsTr("Compact view (Ctrl+3)")
-                            visible: compactHover.containsMouse
-                        }
-                    }
-                }
-            }
-        }
-
-
-        // Info / Preview Toggle
-        Item {
-            implicitWidth: 32
-            implicitHeight: 32
-
-            StyledRect {
-                anchors.fill: parent
-                radius: Tokens.rounding.full
-                color: infoHover.containsMouse ? Colours.tPalette.m3surfaceContainerHighest : Qt.alpha(Colours.tPalette.m3surfaceContainerHighest, 0)
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "info"
-                    color: Colours.palette.m3onSurface
-                    fontStyle: Tokens.font.icon.small
-                }
-
-                MouseArea {
-                    id: infoHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.togglePreview()
-                }
-
-                StyledToolTip {
-                    text: qsTr("Preview panel (F1)")
-                    visible: infoHover.containsMouse
-                }
-            }
-        }
-
-        // Settings / Preferences
-        Item {
-            implicitWidth: 32
-            implicitHeight: 32
-
-            StyledRect {
-                anchors.fill: parent
-                radius: Tokens.rounding.full
-                color: prefsHover.containsMouse ? Colours.tPalette.m3surfaceContainerHighest : Qt.alpha(Colours.tPalette.m3surfaceContainerHighest, 0)
-
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "settings"
-                    color: Colours.palette.m3onSurface
-                    fontStyle: Tokens.font.icon.small
-                }
-
-                MouseArea {
-                    id: prefsHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.preferencesRequested()
-                }
-
-                StyledToolTip {
-                    text: qsTr("Preferences (Ctrl+,)")
-                    visible: prefsHover.containsMouse
-                }
-            }
+            icon: "menu"
+            tip: appMenu.expanded ? "" : qsTr("Menu")
+            disabled: false
+            onClicked: appMenu.expanded = !appMenu.expanded
         }
     }
 
-    function openSearch(initialChar) {
-        // The address editor and the search bar are mutually exclusive. If the
-        // editor were left open it would reappear as soon as the search is
-        // dismissed with Esc.
+    Menu {
+        id: appMenu
+
+        attachTo: appMenuButton
+        marginY: Tokens.spacing.small
+        active: null
+        onItemSelected: item => {
+            if (item.value === "preview")
+                root.togglePreview();
+            else if (item.value === "places")
+                root.managePlacesRequested();
+            else if (item.value === "preferences")
+                root.preferencesRequested();
+        }
+
+        items: [
+            MenuItem {
+                icon: "info"
+                text: qsTr("Preview Panel")
+                trailingIcon: root.previewOpen ? "check" : ""
+                value: "preview"
+            },
+            MenuItem {
+                icon: "tune"
+                text: qsTr("Manage Places & Devices…")
+                value: "places"
+            },
+            MenuItem {
+                icon: "settings"
+                text: qsTr("Preferences…")
+                value: "preferences"
+            }
+        ]
+    }
+    function openDeepSearch() {
         isEditingPath = false;
         showSuggestions = false;
-        isSearching = true;
-        if (typeof initialChar === "string" && initialChar.length > 0) {
-            searchText = initialChar;
-            searchInput.text = initialChar;
-            searchRequested(initialChar);
-            searchInput.cursorPosition = searchInput.text.length;
-        } else {
-            searchInput.selectAll();
+        isDeepSearching = true;
+        deepInput.forceActiveFocus();
+        deepInput.selectAll();
+    }
+
+    function closeDeepSearch() {
+        deepDelay.stop();
+        deepInput.text = "";
+        deepQuery = "";
+        isDeepSearching = false;
+        focusResultsView();
+    }
+
+    function deepSelectFirst() {
+        deepDelay.stop();
+        deepQuery = deepInput.text.trim();
+        if (typeof splitContainer !== "undefined" && splitContainer)
+            splitContainer.selectFirstResult();
+    }
+
+    // The search belongs to the folder it was started in.
+    Connections {
+        target: root.activeTab
+        function onCurrentPathChanged() {
+            if (root.isDeepSearching)
+                root.closeDeepSearch();
         }
-        searchInput.forceActiveFocus();
+        function onSplitPathChanged() {
+            if (root.isDeepSearching)
+                root.closeDeepSearch();
+        }
     }
 
-    // Drop the active search filter and go back to the plain directory listing.
-    function clearSearch() {
-        isSearching = false;
-        searchText = "";
-        if (typeof searchInput !== "undefined" && searchInput.text.length > 0)
-            searchInput.text = "";
-        searchRequested("");
+    Connections {
+        target: TabManager
+        function onCurrentIndexChanged() {
+            if (root.isDeepSearching)
+                root.closeDeepSearch();
+        }
     }
 
-    // Used by the results view (Backspace): close the filter instead of
-    // navigating to the parent directory, then keep focus on the results.
-    function closeSearch() {
-        clearSearch();
+    // Whether a window-space point lands on the address bar, its suggestions
+    // or the search button, where clicks shouldn't dismiss them.
+    function ownsPoint(gx: real, gy: real): bool {
+        for (const item of [location, suggestionsMenu.expanded ? suggestionsMenu.popup : null, searchButton]) {
+            if (!item || !item.visible)
+                continue;
+            const p = item.mapFromItem(null, gx, gy);
+            if (p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height)
+                return true;
+        }
+        return false;
+    }
+
+    function cancelAddressEdit() {
+        showSuggestions = false;
+        isEditingPath = false;
         focusResultsView();
     }
 
     function openAddressEdit() {
-        // Opening the address editor cancels an active search so the editor is
-        // actually visible and the listing is no longer filtered.
-        if (isSearching || searchText.length > 0)
-            clearSearch();
+        if (isDeepSearching)
+            closeDeepSearch();
         isEditingPath = true;
         pathInput.forceActiveFocus();
         pathInput.selectAll();
@@ -1113,16 +873,24 @@ StyledRect {
             splitContainer.focusActiveView();
         }
     }
+    // caelestia-shell's HeaderBar NavButton: a round text icon button that
+    // keeps the height of the location bar.
+    component NavButton: IconButton {
+        property string tip
 
-    function searchSelectFirst() {
-        if (typeof splitContainer !== "undefined" && splitContainer) {
-            splitContainer.selectFirstResult();
+        Layout.fillHeight: true
+        Layout.topMargin: Tokens.padding.medium
+        Layout.bottomMargin: Tokens.padding.medium
+        // As wide as it is tall, so a filled or tonal one is a circle.
+        implicitWidth: height
+
+        type: IconButton.Text
+        isRound: true
+
+        StyledToolTip {
+            text: parent.tip
+            visible: parent.hovered && parent.tip.length > 0
         }
     }
 
-    function searchStep(delta) {
-        if (typeof splitContainer !== "undefined" && splitContainer) {
-            splitContainer.stepSelection(delta);
-        }
-    }
 }

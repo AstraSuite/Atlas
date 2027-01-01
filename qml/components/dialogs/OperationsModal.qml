@@ -9,6 +9,8 @@ import atlas
 Item {
     id: root
 
+    // Distance from the window's bottom edge: clears the status bar.
+    property real bottomInset: 46
     property bool expanded: false
 
     Connections {
@@ -37,7 +39,7 @@ Item {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.rightMargin: Tokens.padding.large
-                anchors.bottomMargin: 46
+                anchors.bottomMargin: root.bottomInset
                 implicitWidth: 440
                 implicitHeight: 400
 
@@ -144,30 +146,21 @@ Item {
                                             elide: Text.ElideRight
                                         }
 
-                                        StyledRect {
+                                        IconButton {
+                                            id: cancelHover
+
                                             implicitWidth: 26
                                             implicitHeight: 26
-                                            radius: Tokens.rounding.full
-                                            color: cancelHover.containsMouse ? Colours.palette.m3errorContainer : "transparent"
-
-                                            MaterialIcon {
-                                                anchors.centerIn: parent
-                                                text: "cancel"
-                                                color: cancelHover.containsMouse ? Colours.palette.m3onErrorContainer : Colours.palette.m3error
-                                                fontStyle: Tokens.font.icon.small
-                                            }
-
-                                            MouseArea {
-                                                id: cancelHover
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: {
-                                                    if (CatboxUploader.isUploading) {
-                                                        CatboxUploader.cancelUpload();
-                                                    }
-                                                    FileOperations.cancelOperation();
+                                            type: IconButton.Text
+                                            isRound: true
+                                            icon: "cancel"
+                                            font: Tokens.font.icon.small
+                                            inactiveOnColour: Colours.palette.m3error
+                                            onClicked: {
+                                                if (CatboxUploader.isUploading) {
+                                                    CatboxUploader.cancelUpload();
                                                 }
+                                                FileOperations.cancelOperation();
                                             }
                                         }
                                     }

@@ -1,8 +1,11 @@
+// A connected button group on caelestia's ButtonRow. Give it ButtonGroupItem
+// children, or a model of values (plain strings, or objects with valueKey,
+// labelKey and iconKey); the first and last items get the rounded ends.
+
 import QtQuick
-import QtQuick.Layouts
 import atlas
 
-RowLayout {
+ButtonRow {
     id: root
 
     property var model: []
@@ -10,98 +13,61 @@ RowLayout {
     property string valueKey: "value"
     property string labelKey: "label"
     property string iconKey: "icon"
-    property var isSelected: null // optional custom callback: (modelData, index) => bool
-    property bool multiSelect: false
+    property var isSelected: null // optional (modelData, index) => bool
     property int buttonHeight: 40
-    property bool showCheckmark: true
-    property string checkedIcon: "check"
 
-    property color activeColor: Colours.palette.m3primaryContainer
-    property color inactiveColor: Colours.tPalette.m3surfaceContainerHigh
-    property color hoverColor: Colours.tPalette.m3surfaceContainerHighest
-    property color activeOnColor: Colours.palette.m3onPrimaryContainer
-    property color inactiveOnColor: Colours.palette.m3onSurface
-    property color activeIconColor: activeOnColor
-    property color inactiveIconColor: Colours.palette.m3onSurfaceVariant
+    readonly property int currentIndex: {
+        const m = root.model ?? [];
+        for (let i = 0; i < m.length; ++i) {
+            if (root.valueOf(m[i]) === root.currentValue)
+                return i;
+        }
+        return -1;
+    }
 
     signal selected(var value, int index)
 
-    spacing: 2
+    function valueOf(data: var): var {
+        return typeof data === "object" && data !== null && root.valueKey in data ? data[root.valueKey] : data;
+    }
 
-    function updateChildPositions() {
-        if (repeater.count > 0) return;
-        let items = [];
-        for (let i = 0; i < root.children.length; i++) {
-            let child = root.children[i];
-            if (child && child !== repeater && child.visible && ("first" in child) && ("last" in child)) {
+    function fieldOf(data: var, key: string): string {
+        if (typeof data === "object" && data !== null)
+            return data[key] ?? "";
+        return key === root.labelKey && typeof data === "string" ? data : "";
+    }
+
+    function updateChildPositions(): void {
+        const items = [];
+        for (const child of root.children) {
+            if (child && child.visible && ("first" in child) && ("last" in child))
                 items.push(child);
-            }
         }
         for (let i = 0; i < items.length; i++) {
-            items[i].first = (i === 0);
-            items[i].last = (i === items.length - 1);
+            items[i].first = i === 0;
+            items[i].last = i === items.length - 1;
         }
     }
 
+    spacing: 2
+
     Component.onCompleted: updateChildPositions()
-    onChildrenChanged: updateChildPositions()
+    onChildrenChanged: Qt.callLater(updateChildPositions)
 
     Repeater {
         id: repeater
+
         model: root.model
 
         delegate: ButtonGroupItem {
-            id: itemDelegate
             required property int index
             required property var modelData
 
-            first: index === 0
-            last: index === repeater.count - 1
-            buttonHeight: root.buttonHeight
-            showCheckmark: root.showCheckmark
-            checkedIcon: root.checkedIcon
-
-            activeColor: root.activeColor
-            inactiveColor: root.inactiveColor
-            hoverColor: root.hoverColor
-            activeOnColor: root.activeOnColor
-            inactiveOnColor: root.inactiveOnColor
-            activeIconColor: root.activeIconColor
-            inactiveIconColor: root.inactiveIconColor
-
-            checked: {
-                if (root.isSelected) {
-                    return root.isSelected(modelData, index);
-                }
-                const val = typeof modelData === "object" && modelData !== null && root.valueKey in modelData
-                    ? modelData[root.valueKey]
-                    : modelData;
-                return root.currentValue === val;
-            }
-
-            icon: {
-                if (typeof modelData === "object" && modelData !== null && root.iconKey in modelData) {
-                    return modelData[root.iconKey] || "";
-                }
-                return "";
-            }
-
-            text: {
-                if (typeof modelData === "object" && modelData !== null && root.labelKey in modelData) {
-                    return modelData[root.labelKey] || "";
-                }
-                if (typeof modelData === "string") {
-                    return modelData;
-                }
-                return "";
-            }
-
-            onClicked: {
-                const val = typeof modelData === "object" && modelData !== null && root.valueKey in modelData
-                    ? modelData[root.valueKey]
-                    : modelData;
-                root.selected(val, index);
-            }
+            implicitHeight: root.buttonHeight
+            checked: root.isSelected ? root.isSelected(modelData, index) : root.valueOf(modelData) === root.currentValue
+            icon: root.fieldOf(modelData, root.iconKey)
+            text: root.fieldOf(modelData, root.labelKey)
+            onClicked: root.selected(root.valueOf(modelData), index)
         }
     }
 }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Templates as T
 import atlas
+import "controls"
 
 T.ScrollBar {
     id: root
@@ -136,8 +137,21 @@ T.ScrollBar {
         onTriggered: root.shouldBeActive = (root.flickable && root.flickable.moving) || root.hovered
     }
 
-    MouseArea {
+    // caelestia-shell's CustomMouseArea: a wheel notch over the bar moves a tenth.
+    CustomMouseArea {
         id: fullMouse
+
+        function onWheel(event: WheelEvent): void {
+            root.animating = true;
+            root._updatingFromUser = true;
+            let newPos = root.nonAnimPosition;
+            if (event.angleDelta.y > 0)
+                newPos = Math.max(0, root.nonAnimPosition - 0.1);
+            else if (event.angleDelta.y < 0)
+                newPos = Math.min(1 - root.size, root.nonAnimPosition + 0.1);
+            root.nonAnimPosition = newPos;
+            updateFlickable(newPos);
+        }
 
         anchors.fill: parent
         preventStealing: true

@@ -5,17 +5,16 @@ views below it.
 
 ## The navigation bar
 
-`qml/components/navigation/NavigationBar.qml` is one rounded bar with three mutually
-exclusive modes:
+`qml/components/navigation/NavigationBar.qml` is caelestia-shell's file dialog header:
+round back, forward and up buttons, the location pill, the view modes as a connected button
+group, and the preview and preferences buttons. The location pill has two modes:
 
-1. **Breadcrumbs**, when idle. Each path segment is a pill; clicking an earlier one
-   navigates there. Clicking the last segment, or the empty space after the crumbs, opens
-   the address editor.
+1. **Breadcrumbs**, when idle: caelestia's `ButtonRow` of round `TextButton`s in an
+   `AnimatedRepeater`, the current folder filled. Clicking an earlier segment navigates
+   there; clicking the empty space after the path opens the address editor.
 2. **Address editor** (`isEditingPath`), opened with `Ctrl+L` or `Alt+D`.
-3. **Search** (`isSearching`), opened with `Ctrl+F`, `F9` or `/` in a view.
 
-Opening one mode closes the other, so `Ctrl+L` during a search never reveals a stale
-address editor.
+Search lives under the file view instead (see [Search](#search)).
 
 ### Address editor
 
@@ -38,22 +37,25 @@ view. Anything that wraps the bar must not clip it.
 
 ### Search
 
-Typing in the search field sets `FileSystemModel.searchQuery`. A non-empty query runs
-`performSearch` on a worker thread: a case-insensitive substring match on file names, from
-the current folder down, capped at 500 results. The walk skips hidden directories unless
-hidden files are shown, and never follows directory symlinks, which would loop forever in
-places like Wine prefixes. Results from an outdated query are dropped.
+`qml/components/search/FooterSearch.qml` is caelestia-shell's footer search. Typing any
+printable key in a file view, `Ctrl+F` or `/` opens it: the field rises out of the window
+frame under the files on its own blob, and hides again once it is empty and unfocused.
+
+Its text is `FileSystemModel.searchQuery`. A non-empty query runs `performSearch` on a
+worker thread: a case-insensitive substring match on file names, from the current folder
+down, capped at 500 results. The walk skips hidden directories unless hidden files are
+shown, and never follows directory symlinks, which would loop forever in places like Wine
+prefixes. Results from an outdated query are dropped.
 
 In the search field:
 
 | Key | Effect |
 |-----|--------|
 | `Enter` | Select the first result and focus the view. |
-| `↓` / `↑` | Focus the view and step the selection. |
-| `Esc` | Close the field and focus the results. The query stays until it is cleared. |
-| `Backspace` on an empty field | Close the search. |
-| `/` | Ignored, so the key that opened search never lands in the query. |
+| `↓` / `↑` | Step the selection in the view. |
+| `Esc` | Clear the search and focus the view. |
 
+In the view, `Backspace` clears an active search before it goes to the parent folder.
 Navigating to another folder or switching tabs clears the search. Results can come from
 any subfolder, so opening a result navigates by its absolute path.
 
@@ -86,21 +88,10 @@ focus:
 | `Backspace` | Go to the parent folder, or close an active search. |
 | `/` | Open search. |
 | `Space` | Preview the selected image or video in the media viewer. |
-| Any other printable key | Type-ahead. |
+| Any other printable key | Open the search with that key. |
 
 Vim motions are on by default (`preferences/vimMotions`) and can be turned off in
 Preferences.
-
-### Type-ahead
-
-Each view keeps a `typeAheadBuffer` that a timer clears after 800 ms without a key:
-
-- A new character extends the buffer, and the view jumps to the first name starting with
-  it (case-insensitively).
-- Pressing the same single key again cycles to the next name starting with that letter
-  instead of building a two-letter prefix.
-- The lookup is `FileSystemModel.findFirstIndexByPrefix(prefix, startIndex)`, which wraps
-  around to the top and returns `-1` when nothing matches.
 
 ### Mouse
 

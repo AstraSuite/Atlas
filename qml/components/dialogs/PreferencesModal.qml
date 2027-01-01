@@ -12,6 +12,14 @@ MouseArea {
 
     property bool expanded: false
     property int currentCategory: 0
+    readonly property int placesPage: 5
+
+    signal editPlaceRequested(int index, string name, string path, string iconName, bool isCustom)
+
+    function openPage(page: int): void {
+        currentCategory = page;
+        expanded = true;
+    }
 
     readonly property list<MenuItem> startupItems: [
         MenuItem {
@@ -123,6 +131,17 @@ MouseArea {
     ]
     readonly property var iconSizeValues: [16, 20, 24, 32]
 
+    readonly property list<MenuItem> sortOrderItems: [
+        MenuItem {
+            text: qsTr("Ascending")
+            icon: "arrow_upward"
+        },
+        MenuItem {
+            text: qsTr("Descending")
+            icon: "arrow_downward"
+        }
+    ]
+
     readonly property list<MenuItem> sortFieldItems: [
         MenuItem {
             text: qsTr("Name")
@@ -188,10 +207,10 @@ MouseArea {
                 id: modalCard
 
                 anchors.centerIn: parent
-                width: Math.min(parent.width - 64, 760)
-                height: Math.min(parent.height - 64, 660)
-                implicitWidth: 760
-                implicitHeight: 660
+                width: Math.min(parent.width - 64, 980)
+                height: Math.min(parent.height - 64, 720)
+                implicitWidth: 980
+                implicitHeight: 720
 
                 radius: Tokens.rounding.large
                 ttyFrame: true
@@ -241,39 +260,52 @@ MouseArea {
                         }
                     }
 
-                    // Category Navigation Tabs
-                    SlidingSelector {
+                    RowLayout {
                         Layout.fillWidth: true
-                        inactiveColor: Colours.tPalette.m3surfaceContainerHighest
-                        model: [
-                            { tab: 0, label: qsTr("General"), icon: "tune" },
-                            { tab: 1, label: qsTr("View & Sorting"), icon: "grid_view" },
-                            { tab: 2, label: qsTr("Context Menu"), icon: "menu" },
-                            { tab: 3, label: qsTr("Scripts & Tools"), icon: "terminal" },
-                            { tab: 4, label: qsTr("Shortcuts"), icon: "keyboard" }
+                        Layout.fillHeight: true
+                        spacing: Tokens.spacing.large
+
+                    // Pages, as an M3 expanded navigation rail down the left.
+                    PreferencesNav {
+                        Layout.preferredWidth: implicitWidth
+                        Layout.fillHeight: true
+                        currentIndex: root.currentCategory
+                        pages: [
+                            { label: qsTr("General"), icon: "tune" },
+                            { label: qsTr("View & Sorting"), icon: "grid_view" },
+                            { label: qsTr("Context Menu"), icon: "menu" },
+                            { label: qsTr("Scripts & Tools"), icon: "terminal" },
+                            { label: qsTr("Shortcuts"), icon: "keyboard" },
+                            { label: qsTr("Places & Devices"), icon: "bookmarks" }
                         ]
-                        valueKey: "tab"
-                        currentValue: root.currentCategory
-                        onSelected: val => {
-                            root.currentCategory = val;
-                            if (val !== 4) shortcutsTab.abortRecorder();
+                        onSelected: index => {
+                            root.currentCategory = index;
+                            if (index !== 4) shortcutsTab.abortRecorder();
                         }
                     }
+
+                    // The pages sit in a lower container, apart from the rail.
+                    StyledRect {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        radius: Tokens.rounding.large
+                        color: Colours.tPalette.m3surfaceContainerLow
+                        ttyFrame: true
 
                     // Sliding Content Area
                     Item {
                         id: contentArea
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
+                        anchors.fill: parent
+                        anchors.margins: Tokens.padding.large
                         clip: true
 
-                        Row {
+                        Column {
                             id: pagesRow
-                            width: contentArea.width * 5
-                            height: contentArea.height
-                            x: -root.currentCategory * contentArea.width
+                            width: contentArea.width
+                            height: contentArea.height * 6
+                            y: -root.currentCategory * contentArea.height
 
-                            Behavior on x {
+                            Behavior on y {
                                 Anim {
                                     type: Anim.DefaultSpatial
                                 }
@@ -306,7 +338,7 @@ MouseArea {
                                         font: Tokens.font.label.large
                                     }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: true
                                         label: qsTr("Style")
@@ -331,7 +363,7 @@ MouseArea {
                                         font: Tokens.font.label.large
                                     }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: !(AppController.defaultStartupDirectory !== "home" && AppController.defaultStartupDirectory !== "last")
                                         label: qsTr("Startup Directory")
@@ -401,115 +433,109 @@ MouseArea {
 
                                         ToggleRow {
                                             first: true
-                                            icon: "visibility"
+                                            iconName: "visibility"
                                             text: qsTr("Show Hidden Files and Folders")
                                             subtext: qsTr("Display hidden dotfiles in views (Ctrl+H)")
                                             checked: AppController.showHidden
-                                            onToggled: val => AppController.showHidden = val
+                                            onToggled: AppController.showHidden = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "opacity"
+                                            iconName: "opacity"
                                             text: qsTr("Opaque Hidden Files and Folders")
                                             subtext: qsTr("Make hidden dotfiles opaque instead of using lower opacity")
                                             disabled: !AppController.showHidden
                                             checked: AppController.opaqueHidden
-                                            onToggled: val => AppController.opaqueHidden = val
+                                            onToggled: AppController.opaqueHidden = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "hard_drive_2"
+                                            iconName: "hard_drive_2"
                                             text: qsTr("Show Free Space")
                                             subtext: qsTr("Report the space left on the current volume in the status bar")
                                             checked: AppController.showFreeSpace
-                                            onToggled: checked => AppController.showFreeSpace = checked
+                                            onToggled: AppController.showFreeSpace = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "delete_forever"
+                                            iconName: "delete_forever"
                                             text: qsTr("Confirm Permanent Deletion")
                                             subtext: qsTr("Ask before deleting files without using the trash (Shift+Delete)")
                                             checked: AppController.confirmPermanentDelete
-                                            onToggled: val => AppController.confirmPermanentDelete = val
+                                            onToggled: AppController.confirmPermanentDelete = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "account_tree"
+                                            iconName: "account_tree"
                                             text: qsTr("Expandable Folders")
                                             subtext: qsTr("Unfold a folder in place in the details view instead of opening it")
                                             checked: AppController.expandableFolders
-                                            onToggled: checked => AppController.expandableFolders = checked
+                                            onToggled: AppController.expandableFolders = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "keyboard"
+                                            iconName: "keyboard"
                                             text: qsTr("Vim Motions")
                                             subtext: qsTr("Move with H, J, K and L instead of jumping to those letters")
                                             checked: AppController.vimMotions
-                                            onToggled: checked => AppController.vimMotions = checked
+                                            onToggled: AppController.vimMotions = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "folder_managed"
+                                            iconName: "folder_managed"
                                             text: qsTr("Remember View per Folder")
                                             subtext: qsTr("Keep the view mode and sort order each folder was last left in")
                                             checked: AppController.directorySpecificViews
-                                            onToggled: checked => AppController.directorySpecificViews = checked
+                                            onToggled: AppController.directorySpecificViews = checked
                                         }
 
-                                        RowLayout {
-                                            Layout.fillWidth: true
+                                        RowButton {
                                             visible: AppController.directorySpecificViews
-                                            spacing: Tokens.spacing.small
-
-                                            Item { Layout.fillWidth: true }
-
-                                            TextButton {
-                                                type: ButtonBase.Text
-                                                text: qsTr("Forget saved folder views")
-                                                onClicked: AppController.forgetDirectoryViews()
-                                            }
+                                            icon: "history_toggle_off"
+                                            text: qsTr("Forget Saved Folder Views")
+                                            subtext: qsTr("Go back to the default view in every folder")
+                                            onClicked: AppController.forgetDirectoryViews()
                                         }
 
                                         ToggleRow {
-                                            icon: "tab_duplicate"
+                                            iconName: "tab_duplicate"
                                             text: qsTr("Restore Tabs on Startup")
                                             subtext: qsTr("Reopen the tabs that were open when the window was last closed")
                                             checked: AppController.restoreTabs
-                                            onToggled: checked => AppController.restoreTabs = checked
+                                            onToggled: AppController.restoreTabs = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "delete"
+                                            iconName: "delete"
                                             text: qsTr("Confirm Move to Trash")
                                             subtext: qsTr("Ask before moving files to the trash")
                                             checked: AppController.confirmMoveToTrash
-                                            onToggled: checked => AppController.confirmMoveToTrash = checked
+                                            onToggled: AppController.confirmMoveToTrash = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "image"
+                                            iconName: "image"
                                             text: qsTr("Show Thumbnails")
                                             subtext: qsTr("Preview images and videos instead of generic icons")
                                             checked: AppController.thumbnailsEnabled
-                                            onToggled: val => AppController.thumbnailsEnabled = val
+                                            onToggled: AppController.thumbnailsEnabled = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "mouse"
+                                            iconName: "mouse"
                                             text: qsTr("Single-Click Activation")
                                             subtext: qsTr("Single click opens files; hover over items to select")
                                             checked: AppController.singleClick
-                                            onToggled: val => AppController.singleClick = val
+                                            onToggled: AppController.singleClick = checked
                                         }
 
                                         ToggleRow {
                                             last: true
-                                            icon: "pan_tool_alt"
+                                            iconName: "pan_tool_alt"
                                             text: qsTr("Drag to Scroll")
                                             subtext: qsTr("Left-drag scrolls, right-drag selects. Off: left-drag selects, right-drag scrolls")
                                             checked: AppController.dragToScroll
-                                            onToggled: val => AppController.dragToScroll = val
+                                            onToggled: AppController.dragToScroll = checked
                                         }
                                     }
 
@@ -521,7 +547,7 @@ MouseArea {
                                         font: Tokens.font.label.large
                                     }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: FileOperations.transferEngine !== 2
                                         label: qsTr("Copy and Move With")
@@ -619,7 +645,7 @@ MouseArea {
                                                 IconButton {
                                                     type: ButtonBase.Text
                                                     icon: "restart_alt"
-                                                    fontStyle: Tokens.font.icon.small
+                                                    font: Tokens.font.icon.small
                                                     opacity: Math.abs(AppController.scrollSpeed - 1.0) >= 0.05 ? 1 : 0
                                                     enabled: opacity > 0.01
                                                     onClicked: AppController.resetScrollSpeed()
@@ -644,11 +670,6 @@ MouseArea {
                                                 Layout.fillWidth: true
                                                 implicitHeight: Tokens.padding.medium * 2
 
-                                                radius: Tokens.rounding.small
-                                                trackHeight: 10
-                                                handleWidth: 4
-                                                handleHeight: 26
-                                                handleHeightPressed: 32
                                                 from: 0.5
                                                 to: 2.5
                                                 value: AppController.scrollSpeed
@@ -669,7 +690,7 @@ MouseArea {
                                         opacity: AppController.thumbnailsEnabled ? 1 : 0.4
                                     }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: true
                                         label: qsTr("Thumbnail Size Limit")
@@ -683,62 +704,59 @@ MouseArea {
 
                                     Item { implicitHeight: 4 }
 
+                                    // Papirus folder colours: offered only when Papirus is the
+                                    // icon theme in use and papirus-folders is installed.
                                     StyledText {
+                                        visible: PapirusWatcher.isAvailable && PapirusWatcher.isThemeActive
                                         text: qsTr("Theme & Icons")
                                         Layout.topMargin: Tokens.spacing.small
                                         color: Colours.palette.m3primary
                                         font: Tokens.font.label.large
                                     }
 
-                                    // Papirus Folders hot reload card
-                                    StyledRect {
+                                    ColumnLayout {
+                                        visible: PapirusWatcher.isAvailable && PapirusWatcher.isThemeActive
                                         Layout.fillWidth: true
-                                        implicitHeight: 56
-                                        radius: Tokens.rounding.large
-                                        ttyFrame: true
-                                        color: Colours.tPalette.m3surfaceContainer
+                                        spacing: 2
 
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: Tokens.padding.medium
-                                            anchors.rightMargin: Tokens.padding.medium
-                                            spacing: Tokens.spacing.medium
+                                        ToggleRow {
+                                            first: true
+                                            last: !PapirusWatcher.enabled
+                                            iconName: "folder_special"
+                                            text: qsTr("Papirus Folder Colours")
+                                            subtext: qsTr("Follow papirus-folders and reload icons when the folder colour changes")
+                                            checked: PapirusWatcher.enabled
+                                            onToggled: PapirusWatcher.enabled = checked
+                                        }
 
-                                            MaterialIcon {
-                                                Layout.alignment: Qt.AlignVCenter
-                                                text: "folder_special"
-                                                color: Colours.palette.m3primary
-                                                fontStyle: Tokens.font.icon.medium
-                                            }
+                                        ConnectedRect {
+                                            last: true
+                                            visible: PapirusWatcher.enabled
+                                            Layout.fillWidth: true
+                                            implicitHeight: 52
 
-                                            ColumnLayout {
-                                                Layout.fillWidth: true
-                                                Layout.alignment: Qt.AlignVCenter
-                                                spacing: 2
-
-                                                StyledText {
-                                                    Layout.fillWidth: true
-                                                    text: qsTr("Papirus Folders")
-                                                    color: Colours.palette.m3onSurface
-                                                    font: Tokens.font.body.small
-                                                    elide: Text.ElideRight
-                                                }
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: Tokens.padding.medium
+                                                anchors.rightMargin: Tokens.padding.medium
+                                                spacing: Tokens.spacing.medium
 
                                                 StyledText {
                                                     Layout.fillWidth: true
-                                                    text: qsTr("Active folder color: %1 • Hot reload active").arg(PapirusWatcher.currentColor)
+                                                    Layout.alignment: Qt.AlignVCenter
+                                                    text: qsTr("Active folder colour: %1").arg(PapirusWatcher.currentColor)
                                                     color: Colours.palette.m3onSurfaceVariant
                                                     font: Tokens.font.label.small
                                                     elide: Text.ElideRight
                                                 }
-                                            }
 
-                                            IconTextButton {
-                                                type: ButtonBase.Tonal
-                                                icon: "refresh"
-                                                text: qsTr("Reload")
-                                                Layout.alignment: Qt.AlignVCenter
-                                                onClicked: PapirusWatcher.reload()
+                                                IconTextButton {
+                                                    type: ButtonBase.Tonal
+                                                    icon: "refresh"
+                                                    text: qsTr("Reload")
+                                                    Layout.alignment: Qt.AlignVCenter
+                                                    onClicked: PapirusWatcher.reload()
+                                                }
                                             }
                                         }
                                     }
@@ -774,7 +792,7 @@ MouseArea {
                                         font: Tokens.font.label.large
                                     }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: true
                                         label: qsTr("Default View Mode")
@@ -842,7 +860,7 @@ MouseArea {
                                         font: Tokens.font.label.large
                                     }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: true
                                         label: qsTr("Show Item Count for Folders")
@@ -854,7 +872,7 @@ MouseArea {
 
                                     Item { implicitHeight: 4 }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: AppController.dateFormat !== 3
                                         label: qsTr("Date Format")
@@ -902,7 +920,7 @@ MouseArea {
                                         Layout.fillWidth: true
                                         spacing: 2
 
-                                        SplitButtonRow {
+                                        SelectRow {
                                             first: true
                                             label: qsTr("Sidebar Icon Size")
                                             subtext: qsTr("Size of icons in the navigation sidebar")
@@ -913,11 +931,11 @@ MouseArea {
 
                                         ToggleRow {
                                             last: true
-                                            icon: "cloud"
+                                            iconName: "cloud"
                                             text: qsTr("Show Network Section")
                                             subtext: qsTr("Display remote servers and network locations in sidebar")
                                             checked: AppController.showNetworkSection
-                                            onToggled: val => AppController.showNetworkSection = val
+                                            onToggled: AppController.showNetworkSection = checked
                                         }
                                     }
 
@@ -934,7 +952,7 @@ MouseArea {
                                         Layout.fillWidth: true
                                         spacing: 2
 
-                                        SplitButtonRow {
+                                        SelectRow {
                                             first: true
                                             label: qsTr("Default Sort Field")
                                             subtext: qsTr("Primary criterion for sorting file entries")
@@ -943,28 +961,29 @@ MouseArea {
                                             onSelected: item => AppController.defaultSortField = root.sortFieldValues[root.sortFieldItems.indexOf(item)]
                                         }
 
-                                        RowButton {
-                                            icon: AppController.defaultSortOrder === 0 ? "arrow_upward" : "arrow_downward"
-                                            text: qsTr("Sort Direction")
-                                            subtext: AppController.defaultSortOrder === 0 ? qsTr("Ascending (A to Z, oldest first)") : qsTr("Descending (Z to A, newest first)")
-                                            onClicked: AppController.defaultSortOrder = (AppController.defaultSortOrder === 0 ? 1 : 0)
+                                        SelectRow {
+                                            label: qsTr("Sort Direction")
+                                            subtext: AppController.defaultSortOrder === 0 ? qsTr("A to Z, smallest and oldest first") : qsTr("Z to A, largest and newest first")
+                                            menuItems: root.sortOrderItems
+                                            active: root.sortOrderItems[AppController.defaultSortOrder === 0 ? 0 : 1]
+                                            onSelected: item => AppController.defaultSortOrder = root.sortOrderItems.indexOf(item)
+                                        }
+
+                                        ToggleRow {
+                                            iconName: "folder"
+                                            text: qsTr("Folders First")
+                                            subtext: qsTr("Always display folders above files when sorting")
+                                            checked: AppController.showDirsFirst
+                                            onToggled: AppController.showDirsFirst = checked
                                         }
 
                                         ToggleRow {
                                             last: true
-                                            icon: "folder"
-                                            text: qsTr("Folders First")
-                                            subtext: qsTr("Always display folders above files when sorting")
-                                            checked: AppController.showDirsFirst
-                                            onToggled: val => AppController.showDirsFirst = val
-                                        }
-
-                                        ToggleRow {
-                                            icon: "match_case"
+                                            iconName: "match_case"
                                             text: qsTr("Case-Sensitive Sorting")
                                             subtext: qsTr("Sort uppercase names before lowercase ones instead of mixing them")
                                             checked: AppController.caseSensitiveSort
-                                            onToggled: checked => AppController.caseSensitiveSort = checked
+                                            onToggled: AppController.caseSensitiveSort = checked
                                         }
 
                                     }
@@ -1015,66 +1034,66 @@ MouseArea {
                                         // Secondary Code Editor Toggle
                                         ToggleRow {
                                             first: true
-                                            icon: "code"
+                                            iconName: "code"
                                             text: qsTr("Secondary Code Editor")
                                             subtext: qsTr("Show detected editor like VS Code or VSCodium under Open")
                                             checked: AppController.menuShowSecondaryEditor
-                                            onToggled: val => AppController.menuShowSecondaryEditor = val
+                                            onToggled: AppController.menuShowSecondaryEditor = checked
                                         }
 
                                         // Upload Online Toggle
                                         ToggleRow {
-                                            icon: "cloud_upload"
+                                            iconName: "cloud_upload"
                                             text: qsTr("Upload Online")
                                             subtext: qsTr("Upload directly to Catbox and Litterbox")
                                             checked: AppController.menuShowUploadOnline
-                                            onToggled: val => AppController.menuShowUploadOnline = val
+                                            onToggled: AppController.menuShowUploadOnline = checked
                                         }
 
                                         // Send To Submenu Toggle
                                         ToggleRow {
-                                            icon: "send"
+                                            iconName: "send"
                                             text: qsTr("Send To Submenu")
                                             subtext: qsTr("Include sharing destinations and external targets")
                                             checked: AppController.menuShowSendTo
-                                            onToggled: val => AppController.menuShowSendTo = val
+                                            onToggled: AppController.menuShowSendTo = checked
                                         }
 
                                         // Compress & Archive Toggle
                                         ToggleRow {
-                                            icon: "archive"
+                                            iconName: "archive"
                                             text: qsTr("Compress & Archive")
                                             subtext: qsTr("Archive presets and extraction tools")
                                             checked: AppController.menuShowCompress
-                                            onToggled: val => AppController.menuShowCompress = val
+                                            onToggled: AppController.menuShowCompress = checked
                                         }
 
                                         // Create Symlink Toggle
                                         ToggleRow {
-                                            icon: "link"
+                                            iconName: "link"
                                             text: qsTr("Symlinks")
                                             subtext: qsTr("Show Create Symlink and Paste as Symlink")
                                             checked: AppController.menuShowSymlink
-                                            onToggled: val => AppController.menuShowSymlink = val
+                                            onToggled: AppController.menuShowSymlink = checked
                                         }
 
                                         // Open in Terminal Toggle
                                         ToggleRow {
-                                            icon: "terminal"
+                                            iconName: "terminal"
                                             text: qsTr("Open in Terminal")
                                             subtext: qsTr("Launch default terminal emulator in directory")
                                             checked: AppController.menuShowTerminal
-                                            onToggled: val => AppController.menuShowTerminal = val
+                                            onToggled: AppController.menuShowTerminal = checked
                                         }
 
                                         // Permanent Delete Toggle
                                         ToggleRow {
                                             last: true
-                                            icon: "delete"
+                                            iconName: "delete"
                                             text: qsTr("Delete Actions")
                                             subtext: qsTr("Show Move to Trash and Delete Permanently")
                                             checked: AppController.menuShowDelete
-                                            onToggled: val => AppController.menuShowDelete = val
+                                            onToggled: AppController.menuShowDelete = checked
                                         }
                                     }
 
@@ -1138,14 +1157,32 @@ MouseArea {
                                 width: contentArea.width
                                 height: contentArea.height
                             }
+
+                            // --- TAB 5: Places & Devices ---
+                            PlacesPage {
+                                id: placesPage
+                                width: contentArea.width
+                                height: contentArea.height
+                                onEditPlaceRequested: (idx, name, path, iconName, custom) => {
+                                    root.expanded = false;
+                                    root.editPlaceRequested(idx, name, path, iconName, custom);
+                                }
+
+                                Connections {
+                                    target: root
+                                    function onCurrentCategoryChanged() {
+                                        if (root.currentCategory === root.placesPage)
+                                            placesPage.refreshDevices();
+                                    }
+                                    function onExpandedChanged() {
+                                        if (root.expanded && root.currentCategory === root.placesPage)
+                                            placesPage.refreshDevices();
+                                    }
+                                }
+                            }
                         }
                     }
-
-                    StyledRect {
-                        Layout.fillWidth: true
-                        Layout.topMargin: Tokens.spacing.extraSmall
-                        implicitHeight: 1
-                        color: Qt.alpha(Colours.palette.m3outlineVariant, 0.6)
+                    }
                     }
 
                     // Bottom Action Buttons

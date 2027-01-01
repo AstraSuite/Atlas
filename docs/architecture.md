@@ -1,33 +1,38 @@
 # Architecture
 
-Atlas is one binary, `atlas`, written in Rust on Qt 6 through [cxx-qt](https://github.com/KDAB/cxx-qt).
-Rust owns the filesystem, processes, settings and system integration; QML owns every pixel.
-This page describes how the two halves meet.
+Atlas is one binary, `atlas`, written in C++ on Qt 6 and KDE Frameworks 6. C++ owns the
+filesystem, processes, settings and system integration; QML owns every pixel. This page
+describes how the two halves meet.
+
+Atlas depends on no desktop shell. The pieces of [Caelestia Shell](https://github.com/caelestia-dots/shell)
+it builds on are copied into `src/vendor/caelestia` and `qml/components`, with their
+provenance noted at the top of each file and in `THIRD_PARTY_NOTICES.md`.
 
 ## Layout
 
 | Path | Contents |
 |------|----------|
-| `src/main.rs`, `src/cli.rs` | Command-line parsing, application and engine setup. |
-| `src/bridge/` | Every QObject QML sees, one `#[cxx_qt::bridge]` per file: the services, `FileSystemModel`, `TabManager`, `Colours`. cxx-qt-build only accepts one source directory per QML module, so all bridges live here. |
-| `src/bridge/native.rs` | The bridge to `native/qthelpers.h`, plus helpers for strings, JSON to `QVariant`, settings and MIME lookups. |
-| `src/bridge/registry.rs` | Pointers to the singletons that other services call. |
-| `src/core/` | Plain Rust with no Qt types: paths and XDG dirs, mounts, the trash spec, recent files, desktop entries and process launching, EXIF, the inotify watcher, listing rows, and the blocking file operations. |
-| `native/theme/` | `Tokens` and the font builders, in C++: they expose `QEasingCurve` and `QFont` gadget values, which cxx-qt cannot express. See [Theming](theming.md). |
-| `native/providers/` | The `image://icon` and `image://thumb` image providers, in C++. |
-| `native/qthelpers.*` | The Qt facilities Rust calls into: `QSettings`, the MIME database, theme icons, `QLocale` dates, `QKeySequence`, the clipboard and native drags. |
-| `native/register.cpp` | Installs the image providers and the `Tokens` singleton on the engine. |
-| `build.rs` | Compiles every `.qml` file into the `atlas` QML module and embeds the assets, at the same `qrc:/qt/qml/atlas/...` paths the old CMake build used. |
-| `qml/main.qml` | The window, the tab/split container, every modal, and the global shortcuts. |
-| `qml/components/` | The component library and the feature UI, grouped by folder (`views`, `navigation`, `dialogs`, `menus`, `panels`, `media`, `settings`, `controls`, `containers`). |
+| `src/main.cpp` | Application and engine setup. |
+| `src/app/` | `AppController` (preferences and remembered UI state), `TabManager`, `ShortcutManager` and the command line (`cli.cpp`). |
+| `src/models/` | `FileSystemModel` and its `FileSystemEntry` rows, `PlacesModel`, `DriveManager` and `FileMetadata`. |
+| `src/services/` | The services QML calls: file operations, opening and running files, MIME defaults, network locations, git, media tools, uploads, and `PromptService`, which asks KIO's questions in QML. |
+| `src/theme/` | `Colours`, `Tokens` and the font builders, the Material Symbols catalogue and `PapirusWatcher`. See [Theming](theming.md). |
+| `src/providers/` | The `image://icon` and `image://thumb` image providers. |
+| `src/util/` | Paths and XDG dirs, process launching, settings, formatting, recent files, icon lookup (`icons.cpp`), and `qthelpers.cpp` for application setup. |
+| `src/vendor/caelestia/` | caelestia-shell's C++ components, vendored: the blob frame (`BlobGroup`, `BlobRect`, `BlobInvertedRect`), `ButtonRow`, `AnimatedRepeater`, `LazyGridView`, `LazyListView`, `FilterModel` and the pure helpers of `CUtils`. |
+| `third_party/m3shapes/` | soramanew's M3Shapes (Apache-2.0), built as the static `AtlasShapes` QML plugin. |
+| `qml/main.qml` | The window, the blob frame, the tab/split container, the footer search, every modal, and the global shortcuts. |
+| `qml/components/` | The component library and the feature UI, grouped by folder (`views`, `navigation`, `tabs`, `search`, `statusbar`, `dialogs`, `menus`, `panels`, `media`, `settings`, `controls`, `containers`). |
 | `assets/` | Fonts, the icon, the desktop entry and the Material Symbols name list. |
+| `CMakeLists.txt` | Globs every source, QML file and asset into the `atlas` QML module at `qrc:/qt/qml/atlas/...`. Header basenames must be unique, because qmltyperegistrar includes headers by file name. |
 
 ## Startup
 
-`main.rs` parses the command line, sets a 32-bit RGBA surface format (to avoid RGB565
-banding), creates the application, copies settings from the old `prism` organisation on
-first run, and registers the bundled fonts. It then installs the image providers and
-`Tokens` on the engine and loads `qrc:/qt/qml/atlas/qml/main.qml`.
+`main.cpp` parses the command line, sets a 32-bit RGBA surface format (to avoid RGB565
+banding), and creates a `QApplication`: KIO's widget-side jobs need one, though no widget is
+ever shown. It then copies settings from the old `prism` organisation on first run,
+registers the bundled fonts, installs Atlas's prompts as KIO's job UI, adds the image
+providers and loads `qrc:/qt/qml/atlas/qml/main.qml`.
 
 | Option | Effect |
 |--------|--------|
@@ -41,63 +46,60 @@ The options are kept in `cli::options()`. Services read them as the QML engine c
 them: `TabManager` opens the given folder in its current tab, `AppController` applies
 `--hidden`, and `Colours` applies `--light`/`--dark` and `--tty`.
 
-## Exposing Rust to QML
+## Exposing C++ to QML
 
-Every service is a QML singleton in the `atlas` module (`#[qml_element]` and
-`#[qml_singleton]`), created by the engine the first time QML uses it. QML files reach
-them with `import atlas`:
+Every service is a QML singleton in the `atlas` module (`QML_ELEMENT` and `QML_SINGLETON`,
+through the `ATLAS_SINGLETON` macro in `src/util/singleton.hpp`), created by the engine the
+first time QML uses it. QML files reach them with `import atlas`:
 
-| Name | Bridge | Role |
+| Name | Source | Role |
 |------|--------|------|
-| `AppController` | `appcontroller.rs` | Preferences and remembered UI state. |
-| `TabManager` | `tabmanager.rs` | Tabs, splits, the current path of each pane. |
-| `FileOperations` | `fileoperations.rs` | Copy, move, trash, clipboard, undo, archives. See [File operations](file-operations.md). |
-| `FileUtils` | `fileutils.rs` | Formatting, path expansion and completion, MIME and icon lookup. |
-| `AppIntegration` | `appintegration.rs` | Opening and running files, terminals, custom actions, Papirus. See [Opening files](opening-files.md). |
-| `PlacesModel` | `placesmodel.rs` | The sidebar's places and bookmarks. |
-| `DriveManager` | `drivemanager.rs` | Drives and partitions through `udisks2`. |
-| `NetworkManager` | `networkmanager.rs` | SFTP, SMB, FTP, NFS and WebDAV mounts through `gio`/GVFS. |
-| `MediaTools` | `mediatools.rs` | `ffmpeg` and ImageMagick conversions. |
-| `CatboxUploader` | `catboxuploader.rs` | Uploads to catbox.moe and litterbox. |
-| `ShortcutManager` | `shortcutmanager.rs` | The shortcut registry. See [Shortcuts](shortcuts.md). |
-| `PapirusWatcher` | `papiruswatcher.rs` | Reloads icons when the Papirus folder colour changes. |
-| `Colours` | `colours.rs` | The palette. See [Theming](theming.md). |
-| `Tokens` | `native/theme/tokens.hpp` | Rounding, spacing, padding, fonts and motion. |
-| `RunnerGame` | `runnergame.rs` | The offline runner game easter egg. |
-| `MimeService` | `mimeservice.rs` | Default applications and Open With. |
-| `GitManager` | `gitmanager.rs` | Branch and status for the git modal. |
-| `IconCatalog` | `iconcatalog.rs` | Searchable Material Symbols names for the icon picker. |
+| `AppController` | `app/appcontroller.cpp` | Preferences and remembered UI state. |
+| `TabManager` | `app/tabmanager.cpp` | Tabs, splits, the current path of each pane. |
+| `FileOperations` | `services/fileoperations.cpp` | Copy, move, trash, clipboard, undo and archives, through KIO jobs. See [File operations](file-operations.md). |
+| `FileUtils` | `services/fileutils.cpp` | Formatting, path expansion and completion, MIME lookup. |
+| `AppIntegration` | `services/appintegration.cpp` | Opening and running files, terminals, custom actions, Papirus. See [Opening files](opening-files.md). |
+| `PlacesModel` | `models/placesmodel.cpp` | The sidebar's places and bookmarks, on `KFilePlacesModel`. |
+| `DriveManager` | `models/drivemanager.cpp` | Drives and partitions through Solid. |
+| `NetworkManager` | `services/networkmanager.cpp` | SFTP, SMB, FTP and WebDAV locations through KIO workers. |
+| `PromptService` | `services/promptservice.cpp` | KIO's questions (copy conflicts, skip, host keys, SSL) for `KioPromptModal`, in place of KIO's widget dialogs. |
+| `MimeService` | `services/mimeservice.cpp` | Default applications and Open With, through KService. |
+| `MediaTools` | `services/mediatools.cpp` | `ffmpeg` and ImageMagick conversions. |
+| `CatboxUploader` | `services/catboxuploader.cpp` | Uploads to catbox.moe and litterbox. |
+| `GitManager` | `services/gitmanager.cpp` | Branch and status for the git modal. |
+| `ShortcutManager` | `app/shortcutmanager.cpp` | The shortcut registry. See [Shortcuts](shortcuts.md). |
+| `PapirusWatcher` | `theme/papiruswatcher.cpp` | Reloads icons when the Papirus folder colour changes. |
+| `Colours` | `theme/colours.cpp` | The palette. See [Theming](theming.md). |
+| `Tokens` | `theme/tokens.cpp` | Rounding, spacing, padding, sizes, fonts and motion. |
+| `IconCatalog` | `theme/iconcatalog.cpp` | Searchable Material Symbols names for the icon picker. |
+| `RunnerGame` | `misc/runnergame.cpp` | The offline runner game easter egg. |
 
 `FileMetadata` (the properties dialog and preview panel), `FileSystemModel` and
 `CircularIndicatorManager` are plain QML types, created per use. `SplitViewContainer`
 creates one `FileSystemModel` per pane, so a split tab has two. Rows are
-`FileSystemEntry` objects, tabs are `TabItem` objects; Rust creates both as children of
-their model through `native/qobjectfactory.h`.
+`FileSystemEntry` objects wrapping a `KFileItem`; each works out its icon with
+`icons::forItem` (see [Theming](theming.md#file-and-application-icons)).
 
-cxx-qt invokables cannot have default arguments, so where QML calls a method with fewer
-arguments, the bridge declares one overload per arity under the same `cxx_name` (for
-example `TabManager.newTab()`, `newTab(path)` and `newTab(path, activate)`).
-
-Two image providers are registered too: `image://icon/<name>` resolves theme icons and
-`image://thumb/<path>` produces thumbnails (see below).
+Two image providers are registered too: `image://icon/<name>` resolves theme icons (or an
+icon file, when a folder's `.directory` names one by path) and `image://thumb/<path>`
+produces thumbnails (see below).
 
 ## Threads
 
-The UI thread runs QML and all model state. Anything that can block runs on a worker
-thread and hands its result back with cxx-qt's `qt_thread().queue(...)`:
+The UI thread runs QML and all model state. Anything that can block runs elsewhere and
+hands its result back with a queued signal:
 
-- Directory scans and recursive search in `FileSystemModel`. Results are dropped if the
-  path or query changed in the meantime (a generation counter).
-- File operations, which report through the `FileOperationProgress` object that drives the
-  operations modal and the status bar.
-- External tools (`git`, `ffmpeg`, `ffprobe`, `magick`, `gio`, `udisksctl`, `lsblk`,
-  archivers) and uploads.
-- Change notification: `core::watcher` wraps inotify for folders and settings files, and
-  `DriveManager` watches `/proc/self/mounts` for mount changes.
-- Thumbnails are a C++ `QQuickAsyncImageProvider`. Each request runs on a thread pool,
-  checks a 200-entry in-memory LRU, then a PNG disk cache in
-  `~/.cache/astra-atlas/atlas/thumbnails`, and only then decodes the file (with
-  `ffmpegthumbnailer` for videos).
+- Listing and watching folders is `KCoreDirLister`, whose KIO jobs run out of process.
+  Recursive search and folder sizes run through `QtConcurrent`; results are dropped if the
+  path or query changed in the meantime.
+- File operations are KIO jobs. They report through the `OperationProgress` object that
+  drives the operations modal and the status bar, and ask their questions through
+  `PromptService`.
+- External tools (`git`, `ffmpeg`, `ffprobe`, `magick`, `udisksctl`, archivers) run as
+  `QProcess`es; uploads use `QNetworkAccessManager`.
+- Thumbnails are a `QQuickAsyncImageProvider` on `KIO::PreviewJob`, so every thumbnailer
+  KDE has installed (`kio-extras`, `ffmpegthumbs` and the rest) works. Results are cached
+  in memory and on disk in `~/.cache/astra-atlas/atlas/thumbnails`.
 
 ## Where state lives
 
