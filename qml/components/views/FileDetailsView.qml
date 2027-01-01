@@ -89,6 +89,32 @@ Item {
         }
     }
 
+    // caelestia's FolderContents fades the view out and back in when the
+    // folder changes; the new folder fades in from a quick dip.
+    SequentialAnimation {
+        id: folderFade
+
+        Anim {
+            target: listView
+            property: "opacity"
+            to: 0
+            type: Anim.FastEffects
+        }
+        Anim {
+            target: listView
+            property: "opacity"
+            to: 1
+            type: Anim.DefaultEffects
+        }
+    }
+
+    Connections {
+        target: root.model
+        function onPathChanged() {
+            folderFade.restart();
+        }
+    }
+
     signal openItem(var item)
     signal openItemInNewTab(var item)
     signal itemContextMenu(var item, real mouseX, real mouseY)
@@ -674,13 +700,17 @@ Item {
                 width: listView.width
                 implicitHeight: root.rowHeight
 
-                radius: Tokens.rounding.small
-                color: folderDropArea.containsDrag
-                    ? Colours.palette.m3primaryContainer
-                    : (isSelected ? Colours.palette.m3secondaryContainer : (rowHover.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : (index % 2 === 1 ? Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0.3) : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0))))
+                // Selected rows are caelestia's primaryContainer pill.
+                radius: Tokens.rounding.full
+                color: Qt.alpha(folderDropArea.containsDrag ? Colours.palette.m3tertiaryContainer : Colours.palette.m3primaryContainer, isSelected || folderDropArea.containsDrag ? 1 : 0)
 
-                // Cut & Hidden & Dragging Files Indication: Darkened / Ghosted Opacity
-                opacity: isDragged ? 0.35 : (isCut ? 0.38 : (isHidden && !AppController.opaqueHidden ? 0.58 : 1.0))
+                Behavior on color {
+                    CAnim {}
+                }
+
+                // Cut and dragged files are ghosted; hidden ones fade their
+                // icon only, as caelestia does.
+                opacity: isDragged ? 0.35 : (isCut ? 0.38 : 1.0)
 
                 scale: folderDropArea.containsDrag ? 1.02 : 1.0
                 Behavior on scale {
@@ -755,9 +785,12 @@ Item {
                     }
                 }
 
-                MouseArea {
+                StateLayer {
                     id: rowHover
                     anchors.fill: parent
+                    radius: rowItem.radius
+                    color: rowItem.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                    stateOpacity: Colours.tty ? 0 : (containsMouse ? 0.08 : 0)
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.ExtraButton1 | Qt.ExtraButton2
 
@@ -931,6 +964,7 @@ Item {
                                 id: rowIcon
                                 anchors.fill: parent
                                 implicitSize: root.iconSize
+                                opacity: rowItem.isHidden && !AppController.opaqueHidden ? 0.5 : 1
 
                                 source: {
                                     const file = rowItem.modelData;
@@ -977,7 +1011,7 @@ Item {
                                 if (rowItem.modelData.isSymLink) name += " ↳"
                                 return FileNameHelper.elideFileName(name, this, width, font)
                             }
-                            color: rowItem.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                            color: rowItem.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
                             font: Tokens.font.body.small
                             elide: Text.ElideRight
                         }
@@ -991,7 +1025,7 @@ Item {
 
                             Layout.preferredWidth: root.colWidth(modelData, root.columnSpecs[modelData].width)
                             text: root.cellText(rowItem.modelData, modelData)
-                            color: modelData === "perms" ? Colours.palette.m3outline : Colours.palette.m3onSurfaceVariant
+                            color: rowItem.isSelected ? Colours.palette.m3onPrimaryContainer : (modelData === "perms" ? Colours.palette.m3outline : Colours.palette.m3onSurfaceVariant)
                             font: modelData === "perms" ? Tokens.font.mono.small : Tokens.font.body.small
                             elide: modelData === "origPath" ? Text.ElideMiddle : Text.ElideRight
                         }
