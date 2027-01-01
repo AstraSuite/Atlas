@@ -24,6 +24,9 @@ Options:
   --light                Force light theme
   --dark                 Force dark theme
   --tty                  Use the TTY look for this run
+  --split <dir>          Open split, with <dir> in the second pane
+  --new-window           Open only the given folders; don't save this
+                         window's tabs as the session
 
 Arguments:
   path                   Directory or file path to open)";
@@ -72,6 +75,16 @@ void parse(int argc, char** argv, const QString& version) {
                 g_options.forceLight = false;
         } else if (arg == QLatin1String("--tty")) {
             g_options.forceTty = true;
+        } else if (arg == QLatin1String("--new-window")) {
+            g_options.newWindow = true;
+        } else if (arg == QLatin1String("--split")) {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "Missing value after '%s'.\n", qPrintable(arg));
+                std::exit(1);
+            }
+            const QString dir = localPath(QString::fromLocal8Bit(argv[++i]));
+            const QString folder = folderFor(dir);
+            g_options.splitDir = folder.isEmpty() ? dir : folder;
         } else if (arg == QLatin1String("-d") || arg == QLatin1String("--directory")) {
             if (i + 1 >= argc) {
                 std::fprintf(stderr, "Missing value after '%s'.\n", qPrintable(arg));

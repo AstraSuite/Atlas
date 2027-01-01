@@ -16,6 +16,11 @@ struct Options {
     std::optional<bool> forceLight;
     // --tty: the TTY look for this run, whatever the preference says.
     bool forceTty = false;
+    // --split <dir>: open the tab split, with this folder on the right.
+    QString splitDir;
+    // --new-window: only the folders given, and this window's tabs are not
+    // saved as the session (a tab detached from another window).
+    bool newWindow = false;
 };
 
 const Options& options();
