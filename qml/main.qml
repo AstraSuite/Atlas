@@ -24,7 +24,7 @@ ApplicationWindow {
     height: 680
     minimumWidth: 520
     minimumHeight: 400
-    color: Colours.tPalette.m3surfaceContainerLowest
+    color: Colours.tty ? Colours.tPalette.m3surfaceContainerLowest : Colours.tPalette.m3surface
 
     property real zoomLevel: 80
 
@@ -93,16 +93,74 @@ ApplicationWindow {
     Item {
         anchors.fill: parent
 
-        ColumnLayout {
+        // caelestia-shell's file-dialog frame: tabs, header, sidebar and
+        // status bar sit on one surfaceContainer blob, and the file view is
+        // cut out of it with rounded, fluid corners.
+        Item {
+            anchors.fill: parent
+            visible: !Colours.tty
+            opacity: blobGroup.color.a
+            layer.enabled: true
+
+            BlobGroup {
+                id: blobGroup
+
+                smoothing: Tokens.rounding.largeIncreased
+                color: Colours.tPalette.m3surfaceContainer
+
+                Behavior on color {
+                    CAnim {}
+                }
+            }
+
+            BlobInvertedRect {
+                anchors.fill: parent
+                group: blobGroup
+                radius: Tokens.rounding.largeIncreased
+
+                borderLeft: sidebar.width
+                borderRight: previewPanel.width > 0 ? previewPanel.width : Tokens.padding.small
+                borderTop: chromeTop.height
+                borderBottom: statusBar.height
+            }
+        }
+
+        RowLayout {
             anchors.fill: parent
             spacing: 0
 
-            // Tab Bar
-            TabBar {
-                Layout.fillWidth: true
-                onTabContextMenuRequested: (idx, gx, gy) => {
-                    tabContextMenu.open(gx, gy, idx);
+            PlacesSidebar {
+            id: sidebar
+                Layout.fillHeight: true
+                z: 1
+                activeTab: TabManager.currentTab
+
+                onPlaceContextMenuRequested: (gx, gy, idx, name, path, iconName, custom, trash) => {
+                    placeContextMenu.openForPlace(gx, gy, idx, name, path, iconName, custom, trash);
                 }
+
+                onDeviceContextMenuRequested: (gx, gy, devPath, name, mountPt, mounted) => {
+                    placeContextMenu.openForDevice(gx, gy, devPath, name, mountPt, mounted);
+                }
+
+                onEditPlaceRequested: (index, name, path, iconName, isCustom) => {
+                    editPlaceModal.targetIndex = index;
+                    editPlaceModal.placeName = name;
+                    editPlaceModal.placePath = path;
+                    editPlaceModal.selectedIcon = iconName;
+                    editPlaceModal.isCustom = isCustom;
+                    editPlaceModal.reopenManager = false;
+                    editPlaceModal.expanded = true;
+                }
+
+                onManagePlacesRequested: {
+                    placesManageModal.expanded = true;
+                }
+
+                onConnectServerRequested: {
+                    connectServerModal.expanded = true;
+                }
+
                 onFilesDropped: (sources, destDir, x, y) => {
                     dropActionMenu.sourceFiles = sources;
                     dropActionMenu.targetDir = destDir;
@@ -112,22 +170,31 @@ ApplicationWindow {
                 }
             }
 
-            // Main Content Area
-            StyledRect {
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                topLeftRadius: Tokens.rounding.large
-                topRightRadius: Tokens.rounding.large
-                bottomLeftRadius: 0
-                bottomRightRadius: 0
-                color: Colours.tPalette.m3surfaceContainer
-                clip: true
+                spacing: 0
 
                 ColumnLayout {
-                    anchors.fill: parent
+                    id: chromeTop
+
+                    Layout.fillWidth: true
                     spacing: 0
 
-                    // Navigation Bar
+                    TabBar {
+                        Layout.fillWidth: true
+                        onTabContextMenuRequested: (idx, gx, gy) => {
+                            tabContextMenu.open(gx, gy, idx);
+                        }
+                        onFilesDropped: (sources, destDir, x, y) => {
+                            dropActionMenu.sourceFiles = sources;
+                            dropActionMenu.targetDir = destDir;
+                            dropActionMenu.menuX = x;
+                            dropActionMenu.menuY = y;
+                            dropActionMenu.expanded = true;
+                        }
+                    }
+
                     NavigationBar {
                         id: navBar
                         Layout.fillWidth: true
@@ -182,145 +249,101 @@ ApplicationWindow {
                             splitContainer.searchQuery = query;
                         }
                     }
+                }
 
-                    // Central Workspace
-                    RowLayout {
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 0
+
+                    SplitViewContainer {
+                        id: splitContainer
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: 0
+                    Layout.margins: Colours.tty ? 0 : Tokens.padding.small
+                        activeTab: TabManager.currentTab
+                        zoomSize: statusBar.zoomLevel
 
-                        // Places Sidebar
-                        PlacesSidebar {
-                            Layout.fillHeight: true
-                            z: 1
-                            activeTab: TabManager.currentTab
-
-                            onPlaceContextMenuRequested: (gx, gy, idx, name, path, iconName, custom, trash) => {
-                                placeContextMenu.openForPlace(gx, gy, idx, name, path, iconName, custom, trash);
-                            }
-
-                            onDeviceContextMenuRequested: (gx, gy, devPath, name, mountPt, mounted) => {
-                                placeContextMenu.openForDevice(gx, gy, devPath, name, mountPt, mounted);
-                            }
-
-                            onEditPlaceRequested: (index, name, path, iconName, isCustom) => {
-                                editPlaceModal.targetIndex = index;
-                                editPlaceModal.placeName = name;
-                                editPlaceModal.placePath = path;
-                                editPlaceModal.selectedIcon = iconName;
-                                editPlaceModal.isCustom = isCustom;
-                                editPlaceModal.reopenManager = false;
-                                editPlaceModal.expanded = true;
-                            }
-
-                            onManagePlacesRequested: {
-                                placesManageModal.expanded = true;
-                            }
-
-                            onConnectServerRequested: {
-                                connectServerModal.expanded = true;
-                            }
-
-                            onFilesDropped: (sources, destDir, x, y) => {
-                                dropActionMenu.sourceFiles = sources;
-                                dropActionMenu.targetDir = destDir;
-                                dropActionMenu.menuX = x;
-                                dropActionMenu.menuY = y;
-                                dropActionMenu.expanded = true;
-                            }
+                        onItemContextMenu: (item, x, y) => {
+                            contextMenu.targetItem = item;
+                            contextMenu.menuX = x;
+                            contextMenu.menuY = y;
+                            contextMenu.expanded = true;
                         }
 
-                        // View Container
-                        SplitViewContainer {
-                            id: splitContainer
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            activeTab: TabManager.currentTab
-                            zoomSize: statusBar.zoomLevel
-
-                            onItemContextMenu: (item, x, y) => {
-                                contextMenu.targetItem = item;
-                                contextMenu.menuX = x;
-                                contextMenu.menuY = y;
-                                contextMenu.expanded = true;
-                            }
-
-                            onBlankContextMenu: (x, y) => {
-                                contextMenu.targetItem = null;
-                                contextMenu.menuX = x;
-                                contextMenu.menuY = y;
-                                contextMenu.expanded = true;
-                            }
-
-                            onCreateNewFolder: {
-                                newItemModal.title = qsTr("Create New Folder");
-                                newItemModal.icon = "create_new_folder";
-                                newItemModal.initialText = qsTr("New Folder");
-                                newItemModal.expanded = true;
-                            }
-
-                            onCreateNewFile: {
-                                newItemModal.title = qsTr("Create New File");
-                                newItemModal.icon = "note_add";
-                                newItemModal.initialText = "untitled.txt";
-                                newItemModal.expanded = true;
-                            }
-
-                            onFilesDropped: (sources, destDir, x, y) => {
-                                dropActionMenu.sourceFiles = sources;
-                                dropActionMenu.targetDir = destDir;
-                                dropActionMenu.menuX = x;
-                                dropActionMenu.menuY = y;
-                                dropActionMenu.expanded = true;
-                            }
-
-                            onItemOpenedInNewTab: item => {
-                                if (item && item.isDir)
-                                    TabManager.newTab(item.path, false);
-                            }
-
-                            onItemOpened: (item, pane) => {
-                                if (AppIntegration.isRunnable(item.path))
-                                    runFileModal.open(item.path);
-                                else
-                                    AppIntegration.openWithDefault(item.path);
-                            }
+                        onBlankContextMenu: (x, y) => {
+                            contextMenu.targetItem = null;
+                            contextMenu.menuX = x;
+                            contextMenu.menuY = y;
+                            contextMenu.expanded = true;
                         }
 
-                        // Information Preview Panel
-                        PreviewPanel {
-                            id: previewPanel
-                            Layout.fillHeight: true
-                            targetPath: splitContainer.currentSelectedPath
-                            onPreviewClicked: path => {
-                                mediaViewerModal.openFile(path, splitContainer.activeModel);
-                            }
+                        onCreateNewFolder: {
+                            newItemModal.title = qsTr("Create New Folder");
+                            newItemModal.icon = "create_new_folder";
+                            newItemModal.initialText = qsTr("New Folder");
+                            newItemModal.expanded = true;
+                        }
+
+                        onCreateNewFile: {
+                            newItemModal.title = qsTr("Create New File");
+                            newItemModal.icon = "note_add";
+                            newItemModal.initialText = "untitled.txt";
+                            newItemModal.expanded = true;
+                        }
+
+                        onFilesDropped: (sources, destDir, x, y) => {
+                            dropActionMenu.sourceFiles = sources;
+                            dropActionMenu.targetDir = destDir;
+                            dropActionMenu.menuX = x;
+                            dropActionMenu.menuY = y;
+                            dropActionMenu.expanded = true;
+                        }
+
+                        onItemOpenedInNewTab: item => {
+                            if (item && item.isDir)
+                                TabManager.newTab(item.path, false);
+                        }
+
+                        onItemOpened: (item, pane) => {
+                            if (AppIntegration.isRunnable(item.path))
+                                runFileModal.open(item.path);
+                            else
+                                AppIntegration.openWithDefault(item.path);
                         }
                     }
 
-                    // Status Bar
-                    StatusBar {
-                        id: statusBar
-                        Layout.fillWidth: true
-                        activeModel: splitContainer.activeModel
-                        activeTab: TabManager.currentTab
-                        zoomLevel: window.zoomLevel
-                        selectedCount: splitContainer.selectedPaths.length > 0 ? splitContainer.selectedPaths.length : (contextMenu.targetItem ? 1 : 0)
-                        selectedName: {
-                            if (splitContainer.selectedPaths.length === 1)
-                                return splitContainer.selectedPaths[0].split("/").pop();
-                            if (splitContainer.selectedPaths.length === 0 && contextMenu.targetItem)
-                                return contextMenu.targetItem.name;
-                            return "";
+                    PreviewPanel {
+                        id: previewPanel
+                        Layout.fillHeight: true
+                        targetPath: splitContainer.currentSelectedPath
+                        onPreviewClicked: path => {
+                            mediaViewerModal.openFile(path, splitContainer.activeModel);
                         }
-                        selectedSizeFormatted: contextMenu.targetItem ? (contextMenu.targetItem.isDir ? "" : contextMenu.targetItem.formattedSize) : ""
-                        onZoomChanged: level => window.zoomLevel = level
-                        onGitRequested: {
-                            gitModal.expanded = true;
-                        }
-                        onOperationsRequested: {
-                            operationsModal.expanded = !operationsModal.expanded;
-                        }
+                    }
+                }
+
+                StatusBar {
+                    id: statusBar
+                    Layout.fillWidth: true
+                    activeModel: splitContainer.activeModel
+                    activeTab: TabManager.currentTab
+                    zoomLevel: window.zoomLevel
+                    selectedCount: splitContainer.selectedPaths.length > 0 ? splitContainer.selectedPaths.length : (contextMenu.targetItem ? 1 : 0)
+                    selectedName: {
+                        if (splitContainer.selectedPaths.length === 1)
+                            return splitContainer.selectedPaths[0].split("/").pop();
+                        if (splitContainer.selectedPaths.length === 0 && contextMenu.targetItem)
+                            return contextMenu.targetItem.name;
+                        return "";
+                    }
+                    selectedSizeFormatted: contextMenu.targetItem ? (contextMenu.targetItem.isDir ? "" : contextMenu.targetItem.formattedSize) : ""
+                    onZoomChanged: level => window.zoomLevel = level
+                    onGitRequested: {
+                        gitModal.expanded = true;
+                    }
+                    onOperationsRequested: {
+                        operationsModal.expanded = !operationsModal.expanded;
                     }
                 }
             }
