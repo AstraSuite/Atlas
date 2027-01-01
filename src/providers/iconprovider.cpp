@@ -55,14 +55,16 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
     QImage img;
     // Safely query QIcon::fromTheme on the main GUI thread
     if (QThread::currentThread() == qApp->thread()) {
-        QIcon icon = QIcon::fromTheme(cleanId);
+        // A .directory Icon= may be a file path rather than a theme name.
+        QIcon icon = cleanId.startsWith(QLatin1Char('/')) ? QIcon(cleanId) : QIcon::fromTheme(cleanId);
         if (icon.isNull()) icon = QIcon::fromTheme("text-plain");
         if (!icon.isNull()) {
             img = icon.pixmap(w, h).toImage();
         }
     } else {
         QMetaObject::invokeMethod(qApp, [&img, cleanId, w, h]() {
-            QIcon icon = QIcon::fromTheme(cleanId);
+            // A .directory Icon= may be a file path rather than a theme name.
+        QIcon icon = cleanId.startsWith(QLatin1Char('/')) ? QIcon(cleanId) : QIcon::fromTheme(cleanId);
             if (icon.isNull()) icon = QIcon::fromTheme("text-plain");
             if (!icon.isNull()) {
                 img = icon.pixmap(w, h).toImage();
