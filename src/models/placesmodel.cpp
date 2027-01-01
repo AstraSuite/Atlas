@@ -92,6 +92,10 @@ void PlacesModel::rebuild() {
         // The file system root and remote:/ have their own homes in Atlas.
         if (url.isLocalFile() && (url.toLocalFile() == QLatin1String("/") || url.toLocalFile() == QLatin1String("/root")))
             continue;
+        // Atlas shows its own Recent row (read from recently-used.xbel), and
+        // recentlyused:/ needs Plasma Activities, which Atlas doesn't.
+        if (url.scheme() == QLatin1String("recentlyused") || url.scheme() == QLatin1String("remote"))
+            continue;
         if (url.scheme() == QLatin1String("trash"))
             trashRow = static_cast<int>(m_rows.size());
         m_rows.append({ QPersistentModelIndex(idx) });
