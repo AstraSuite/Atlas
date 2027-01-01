@@ -133,7 +133,15 @@ StyledRect {
     // paints, or a second rounded outline shows inside the first.
     color: Colours.tty ? Colours.tPalette.m3surfaceContainer : "transparent"
 
+    // Where the gap between the panes is, in this item's coordinates: the
+    // window frame fills it, so each pane reads as a container of its own.
+    readonly property real dividerX: panes.x + pane1.width
+    readonly property real dividerWidth: resizer.width
+    readonly property bool resizing: resizeMouse.pressed
+
     Item {
+        id: panes
+
         anchors.fill: parent
         anchors.margins: Colours.tty ? Tokens.padding.extraSmall : 0
         // room for the TTY boxes' titles, which rise above their top edge
@@ -146,6 +154,14 @@ StyledRect {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: root.isSplit ? Math.max(120, Math.min(parent.width - 120, (parent.width - resizer.width) * root.splitRatio)) : parent.width
+
+            // Eases when splitting and unsplitting, follows a drag directly.
+            Behavior on width {
+                enabled: !resizeMouse.pressed
+                Anim {
+                    type: Anim.DefaultSpatial
+                }
+            }
 
             radius: Tokens.rounding.largeIncreased
             color: Colours.tty ? Colours.tPalette.m3surface : "transparent"
@@ -223,18 +239,23 @@ StyledRect {
             anchors.left: pane1.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            width: 8
+            width: Tokens.padding.medium
             z: 20
 
-            Rectangle {
+            // A grip that shows on hover, on the frame between the panes.
+            StyledRect {
                 anchors.centerIn: parent
-                width: 2
-                height: parent.height - 16
-                radius: 1
-                color: Colours.palette.m3primary
-                opacity: (resizeMouse.containsMouse || resizeMouse.drag.active) ? 1.0 : 0.65
+                width: 4
+                height: 48
+                radius: Tokens.rounding.full
+                color: Colours.palette.m3outline
+                opacity: resizeMouse.containsMouse || resizeMouse.pressed ? 1 : 0
 
-                Behavior on opacity { Anim { type: Anim.FastEffects } }
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
             }
 
             MouseArea {

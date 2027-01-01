@@ -124,6 +124,27 @@ ApplicationWindow {
                 borderBottom: statusBar.height
             }
 
+            // In split view the frame runs down between the panes, so each
+            // is its own container instead of one divided by a line.
+            BlobRect {
+                readonly property bool split: TabManager.currentTab && TabManager.currentTab.isSplit
+
+                x: sidebar.width + splitContainer.x + splitContainer.dividerX + (splitContainer.dividerWidth - width) / 2
+                y: chromeTop.height - Tokens.rounding.largeIncreased
+                implicitWidth: split ? splitContainer.dividerWidth : 0
+                implicitHeight: parent.height - chromeTop.height - statusBar.height + Tokens.rounding.largeIncreased * 2
+                visible: width > 0.5
+                group: blobGroup
+                radius: 0
+                deformScale: 0
+
+                Behavior on implicitWidth {
+                    Anim {
+                        type: Anim.DefaultSpatial
+                    }
+                }
+            }
+
             BlobRect {
                 id: searchBg
 
