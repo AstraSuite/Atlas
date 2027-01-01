@@ -88,6 +88,9 @@ QList<PlacesModel::Row> PlacesModel::collectRows(bool includeHidden) const {
             continue;
         if (!includeHidden && m_places->isHidden(idx))
             continue;
+        // Network mounts and phones are listed with the drives, under Devices.
+        if (m_places->isDevice(idx))
+            continue;
         const QUrl url = m_places->url(idx);
         // The file system root and remote:/ have their own homes in Atlas.
         if (url.isLocalFile() && (url.toLocalFile() == QLatin1String("/") || url.toLocalFile() == QLatin1String("/root")))
