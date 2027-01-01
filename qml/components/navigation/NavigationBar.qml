@@ -17,6 +17,8 @@ StyledRect {
     property var pathSuggestions: []
     property int selectedSuggestionIndex: -1
     property bool showSuggestions: false
+    // The location pill's height, for the tab track under it.
+    readonly property real locationHeight: location.implicitHeight
 
     readonly property string ghostCompletionText: {
         if (!root.isEditingPath || !pathInput.text || pathInput.text.length === 0) return "";
@@ -731,12 +733,15 @@ StyledRect {
                 visible: parent.hovered
             }
         }
+        // An M3 connected button group: touching buttons with round outer
+        // corners and small inner ones; the selected one becomes a pill.
         ButtonRow {
-            spacing: Tokens.spacing.extraSmall / 2
+            spacing: 2
 
             ViewButton {
                 icon: "grid_view"
                 mode: 0
+                first: true
                 tip: qsTr("Icons view (Ctrl+1)")
             }
 
@@ -749,6 +754,7 @@ StyledRect {
             ViewButton {
                 icon: "view_compact"
                 mode: 2
+                last: true
                 tip: qsTr("Compact view (Ctrl+3)")
             }
         }
@@ -852,8 +858,25 @@ StyledRect {
 
     // The view modes as tonal toggles, like the HeaderBar's hidden-files one.
     component ViewButton: NavButton {
-        required property int mode
+        id: viewButton
 
+        required property int mode
+        property bool first
+        property bool last
+        readonly property real full: height / 2
+        property real innerRadius: internalChecked ? full : pressed ? Tokens.rounding.extraSmall : Tokens.rounding.small
+
+        Behavior on innerRadius {
+            Anim {
+                type: Anim.FastSpatial
+            }
+        }
+
+        isRound: false
+        topLeftRadius: first ? full : innerRadius
+        bottomLeftRadius: first ? full : innerRadius
+        topRightRadius: last ? full : innerRadius
+        bottomRightRadius: last ? full : innerRadius
         type: IconButton.Tonal
         internalChecked: root.activeTab !== null && root.activeTab.viewMode === mode
         onClicked: if (root.activeTab) root.activeTab.viewMode = mode
