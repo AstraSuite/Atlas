@@ -252,6 +252,8 @@ MouseArea {
                             { tab: 4, label: qsTr("Shortcuts"), icon: "keyboard" }
                         ]
                         valueKey: "tab"
+                        // TTY's monospace labels need the icons' room.
+                        iconKey: Colours.tty ? "" : "icon"
                         currentValue: root.currentCategory
                         onSelected: val => {
                             root.currentCategory = val;
