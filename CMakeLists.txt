@@ -53,6 +53,7 @@ qt_add_qml_module(atlas
     URI atlas
     VERSION 1.0
     NO_PLUGIN
+    NO_GENERATE_EXTRA_QMLDIRS
     QML_FILES ${ATLAS_QML}
     RESOURCES ${ATLAS_RESOURCES}
     SOURCES ${ATLAS_SOURCES})
