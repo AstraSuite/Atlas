@@ -232,8 +232,11 @@ MouseArea {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: Tokens.padding.large
-                    spacing: Tokens.spacing.large
+                    // A thin frame around the pages: their rows carry
+                    // little padding, so a wide one looked heavy.
+                    anchors.margins: Tokens.padding.small
+                    anchors.leftMargin: Tokens.padding.medium
+                    spacing: Tokens.spacing.small
 
                     // Header
                     RowLayout {
@@ -263,7 +266,7 @@ MouseArea {
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: Tokens.spacing.large
+                        spacing: Tokens.spacing.small
 
                     // Pages, as an M3 expanded navigation rail down the left.
                     PreferencesNav {
