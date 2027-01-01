@@ -683,62 +683,59 @@ MouseArea {
 
                                     Item { implicitHeight: 4 }
 
+                                    // Papirus folder colours: offered only when Papirus is the
+                                    // icon theme in use and papirus-folders is installed.
                                     StyledText {
+                                        visible: PapirusWatcher.isAvailable && PapirusWatcher.isThemeActive
                                         text: qsTr("Theme & Icons")
                                         Layout.topMargin: Tokens.spacing.small
                                         color: Colours.palette.m3primary
                                         font: Tokens.font.label.large
                                     }
 
-                                    // Papirus Folders hot reload card
-                                    StyledRect {
+                                    ColumnLayout {
+                                        visible: PapirusWatcher.isAvailable && PapirusWatcher.isThemeActive
                                         Layout.fillWidth: true
-                                        implicitHeight: 56
-                                        radius: Tokens.rounding.large
-                                        ttyFrame: true
-                                        color: Colours.tPalette.m3surfaceContainer
+                                        spacing: 2
 
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: Tokens.padding.medium
-                                            anchors.rightMargin: Tokens.padding.medium
-                                            spacing: Tokens.spacing.medium
+                                        ToggleRow {
+                                            first: true
+                                            last: !PapirusWatcher.enabled
+                                            icon: "folder_special"
+                                            text: qsTr("Papirus Folder Colours")
+                                            subtext: qsTr("Follow papirus-folders and reload icons when the folder colour changes")
+                                            checked: PapirusWatcher.enabled
+                                            onToggled: val => PapirusWatcher.enabled = val
+                                        }
 
-                                            MaterialIcon {
-                                                Layout.alignment: Qt.AlignVCenter
-                                                text: "folder_special"
-                                                color: Colours.palette.m3primary
-                                                fontStyle: Tokens.font.icon.medium
-                                            }
+                                        ConnectedRect {
+                                            last: true
+                                            visible: PapirusWatcher.enabled
+                                            Layout.fillWidth: true
+                                            implicitHeight: 52
 
-                                            ColumnLayout {
-                                                Layout.fillWidth: true
-                                                Layout.alignment: Qt.AlignVCenter
-                                                spacing: 2
-
-                                                StyledText {
-                                                    Layout.fillWidth: true
-                                                    text: qsTr("Papirus Folders")
-                                                    color: Colours.palette.m3onSurface
-                                                    font: Tokens.font.body.small
-                                                    elide: Text.ElideRight
-                                                }
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: Tokens.padding.medium
+                                                anchors.rightMargin: Tokens.padding.medium
+                                                spacing: Tokens.spacing.medium
 
                                                 StyledText {
                                                     Layout.fillWidth: true
-                                                    text: qsTr("Active folder color: %1 • Hot reload active").arg(PapirusWatcher.currentColor)
+                                                    Layout.alignment: Qt.AlignVCenter
+                                                    text: qsTr("Active folder colour: %1").arg(PapirusWatcher.currentColor)
                                                     color: Colours.palette.m3onSurfaceVariant
                                                     font: Tokens.font.label.small
                                                     elide: Text.ElideRight
                                                 }
-                                            }
 
-                                            IconTextButton {
-                                                type: ButtonBase.Tonal
-                                                icon: "refresh"
-                                                text: qsTr("Reload")
-                                                Layout.alignment: Qt.AlignVCenter
-                                                onClicked: PapirusWatcher.reload()
+                                                IconTextButton {
+                                                    type: ButtonBase.Tonal
+                                                    icon: "refresh"
+                                                    text: qsTr("Reload")
+                                                    Layout.alignment: Qt.AlignVCenter
+                                                    onClicked: PapirusWatcher.reload()
+                                                }
                                             }
                                         }
                                     }
