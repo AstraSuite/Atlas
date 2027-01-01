@@ -281,7 +281,6 @@ ApplicationWindow {
                         activeTab: TabManager.currentTab
                         zoomSize: statusBar.zoomLevel
                         searchQuery: footerSearch.text
-                        searchSubfolders: footerSearch.subfolders
 
                         onItemContextMenu: (item, x, y) => {
                             contextMenu.targetItem = item;
