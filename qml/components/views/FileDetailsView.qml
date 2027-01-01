@@ -938,7 +938,7 @@ Item {
                                         let t = file.lastModified ? file.lastModified.getTime() : file.size;
                                         return "image://thumb/" + file.path + "?t=" + t;
                                     } else {
-                                        return FileUtils.iconForFile(file.name, file.isDir, file.mimeType);
+                                        return file.iconSource;
                                     }
                                 }
                             }
