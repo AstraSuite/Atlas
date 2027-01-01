@@ -188,10 +188,10 @@ MouseArea {
                 id: modalCard
 
                 anchors.centerIn: parent
-                width: Math.min(parent.width - 64, 760)
-                height: Math.min(parent.height - 64, 660)
-                implicitWidth: 760
-                implicitHeight: 660
+                width: Math.min(parent.width - 64, 980)
+                height: Math.min(parent.height - 64, 720)
+                implicitWidth: 980
+                implicitHeight: 720
 
                 radius: Tokens.rounding.large
                 ttyFrame: true
@@ -241,23 +241,26 @@ MouseArea {
                         }
                     }
 
-                    // Category Navigation Tabs
-                    SlidingSelector {
+                    RowLayout {
                         Layout.fillWidth: true
-                        model: [
-                            { tab: 0, label: qsTr("General"), icon: "tune" },
-                            { tab: 1, label: qsTr("View & Sorting"), icon: "grid_view" },
-                            { tab: 2, label: qsTr("Context Menu"), icon: "menu" },
-                            { tab: 3, label: qsTr("Scripts & Tools"), icon: "terminal" },
-                            { tab: 4, label: qsTr("Shortcuts"), icon: "keyboard" }
+                        Layout.fillHeight: true
+                        spacing: Tokens.spacing.large
+
+                    // Pages, as a rail down the left like caelestia's settings.
+                    PreferencesNav {
+                        Layout.preferredWidth: Math.min(240, modalCard.width * 0.3)
+                        Layout.fillHeight: true
+                        currentIndex: root.currentCategory
+                        pages: [
+                            { label: qsTr("General"), description: qsTr("Style and startup"), icon: "tune" },
+                            { label: qsTr("View & Sorting"), description: qsTr("Layouts, columns, dates"), icon: "grid_view" },
+                            { label: qsTr("Context Menu"), description: qsTr("What right-click shows"), icon: "menu" },
+                            { label: qsTr("Scripts & Tools"), description: qsTr("Custom actions"), icon: "terminal" },
+                            { label: qsTr("Shortcuts"), description: qsTr("Keyboard bindings"), icon: "keyboard" }
                         ]
-                        valueKey: "tab"
-                        // TTY's monospace labels need the icons' room.
-                        iconKey: Colours.tty ? "" : "icon"
-                        currentValue: root.currentCategory
-                        onSelected: val => {
-                            root.currentCategory = val;
-                            if (val !== 4) shortcutsTab.abortRecorder();
+                        onSelected: index => {
+                            root.currentCategory = index;
+                            if (index !== 4) shortcutsTab.abortRecorder();
                         }
                     }
 
@@ -268,13 +271,13 @@ MouseArea {
                         Layout.fillHeight: true
                         clip: true
 
-                        Row {
+                        Column {
                             id: pagesRow
-                            width: contentArea.width * 5
-                            height: contentArea.height
-                            x: -root.currentCategory * contentArea.width
+                            width: contentArea.width
+                            height: contentArea.height * 5
+                            y: -root.currentCategory * contentArea.height
 
-                            Behavior on x {
+                            Behavior on y {
                                 Anim {
                                     type: Anim.DefaultSpatial
                                 }
@@ -1132,6 +1135,7 @@ MouseArea {
                                 height: contentArea.height
                             }
                         }
+                    }
                     }
 
                     StyledRect {
