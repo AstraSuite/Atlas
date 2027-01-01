@@ -4,6 +4,9 @@
 #include "util/paths.hpp"
 #include "util/settings.hpp"
 
+#include <QCoreApplication>
+#include <QProcess>
+
 namespace atlas {
 
 namespace {
@@ -177,7 +180,7 @@ TabManager::TabManager() {
         : settings::valueWithLegacy(QStringLiteral("session/viewMode"), 0).toInt();
 
     QStringList restored;
-    if (settings::value(QStringLiteral("preferences/restoreTabs"), false).toBool()) {
+    if (!cli::options().newWindow && settings::value(QStringLiteral("preferences/restoreTabs"), false).toBool()) {
         for (const QString& path : settings::value(QStringLiteral("session/tabPaths")).toStringList()) {
             if (!path.isEmpty() && (paths::isDir(path) || paths::isRemote(path)))
                 restored.append(path);
@@ -197,6 +200,12 @@ TabManager::TabManager() {
     if (!cli::options().initialDir.isEmpty()) {
         if (TabItem* tab = currentTab())
             tab->setCurrentPath(cli::options().initialDir);
+    }
+    if (!cli::options().splitDir.isEmpty()) {
+        if (TabItem* tab = currentTab()) {
+            tab->setSplitPath(cli::options().splitDir);
+            tab->setIsSplit(true);
+        }
     }
     m_restoring = false;
     saveSession();
@@ -224,6 +233,9 @@ void TabManager::tabChanged(TabItem* item, const QList<int>& roles) {
 }
 
 void TabManager::saveSession() const {
+    // A detached tab's window leaves the main window's session alone.
+    if (cli::options().newWindow)
+        return;
     if (m_restoring)
         return;
     QStringList tabPaths;
@@ -342,6 +354,23 @@ void TabManager::splitTabWith(int tabIndex, const QString& secondaryPath) {
     TabItem* tab = m_tabs.at(tabIndex);
     tab->setSplitPath(tab->currentPath());
     tab->setIsSplit(true);
+}
+
+TabItem* TabManager::tabAt(int index) const {
+    return m_tabs.value(index, nullptr);
+}
+
+bool TabManager::detachTab(int index) {
+    TabItem* tab = m_tabs.value(index, nullptr);
+    if (!tab || m_tabs.size() < 2)
+        return false;
+    QStringList args { QStringLiteral("--new-window"), QStringLiteral("--directory"), tab->currentPath() };
+    if (tab->isSplit())
+        args << QStringLiteral("--split") << tab->splitPath();
+    if (!QProcess::startDetached(QCoreApplication::applicationFilePath(), args))
+        return false;
+    closeTab(index);
+    return true;
 }
 
 void TabManager::closeSplitPane(int tabIndex, int paneIndex) {

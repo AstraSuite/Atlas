@@ -111,6 +111,10 @@ public:
     Q_INVOKABLE void toggleSplitView();
     Q_INVOKABLE void splitTabWith(int tabIndex, const QString& secondaryPath);
     Q_INVOKABLE void closeSplitPane(int tabIndex, int paneIndex);
+    Q_INVOKABLE atlas::TabItem* tabAt(int index) const;
+    // Opens the tab in a new Atlas window and closes it here. Not for the
+    // only tab.
+    Q_INVOKABLE bool detachTab(int index);
 
     [[nodiscard]] int rowCount(const QModelIndex& parent = {}) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
