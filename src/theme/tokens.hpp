@@ -341,7 +341,9 @@ public:
 
     static TokensSingleton* instance();
     static TokensSingleton* create(QQmlEngine* = nullptr, QJSEngine* = nullptr) {
-        return instance();
+        auto* tokens = instance();
+        QJSEngine::setObjectOwnership(tokens, QJSEngine::CppOwnership);
+        return tokens;
     }
 
 private:

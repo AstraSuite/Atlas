@@ -13,3 +13,4 @@ packaging/*/pkg/
 packaging/*/Atlas/
 packaging/*/*.pkg.tar.*
 packaging/*/*.tar.gz
+/build/

@@ -1,8 +1,4 @@
-#include "qthelpers.h"
-
-#include "atlas/src/bridge/native.cxx.h"
-#include "providers/iconprovider.hpp"
-#include "theme/tokens.hpp"
+#include "qthelpers.hpp"
 
 #include <QBuffer>
 #include <QClipboard>
@@ -67,114 +63,6 @@ void setupApplication(const QString& version) {
     QGuiApplication::setWindowIcon(QIcon(":/qt/qml/atlas/assets/atlas.svg"));
     // Initialise the icon theme engine on the main thread.
     (void)QIcon::fromTheme("folder");
-}
-
-void clearIconCache() {
-    atlas::core::IconImageProvider::clearCache();
-}
-
-void setTtyTokens(bool tty, const QString& preferredMono) {
-    atlas::config::TokensSingleton::instance()->setTty(tty, preferredMono);
-}
-
-QStringList fontFamilies() {
-    return QFontDatabase::families();
-}
-
-// ---- QSettings ----
-
-static QSettings& store(int scope) {
-    static QSettings current("astra-atlas", "atlas");
-    static QSettings legacy1("caelestia", "prism");
-    static QSettings legacy2("Caelestia", "Prism");
-    switch (scope) {
-    case 1: return legacy1;
-    case 2: return legacy2;
-    default: return current;
-    }
-}
-
-bool settingsContains(int scope, const QString& key) {
-    return store(scope).contains(key);
-}
-
-bool settingsBool(int scope, const QString& key, bool fallback) {
-    return store(scope).value(key, fallback).toBool();
-}
-
-int settingsInt(int scope, const QString& key, int fallback) {
-    return store(scope).value(key, fallback).toInt();
-}
-
-double settingsDouble(int scope, const QString& key, double fallback) {
-    return store(scope).value(key, fallback).toDouble();
-}
-
-QString settingsString(int scope, const QString& key, const QString& fallback) {
-    return store(scope).value(key, fallback).toString();
-}
-
-QStringList settingsStringList(int scope, const QString& key) {
-    return store(scope).value(key).toStringList();
-}
-
-void settingsSetBool(const QString& key, bool value) {
-    store(0).setValue(key, value);
-}
-
-void settingsSetInt(const QString& key, int value) {
-    store(0).setValue(key, value);
-}
-
-void settingsSetDouble(const QString& key, double value) {
-    store(0).setValue(key, value);
-}
-
-void settingsSetString(const QString& key, const QString& value) {
-    store(0).setValue(key, value);
-}
-
-void settingsSetStringList(const QString& key, const QStringList& value) {
-    store(0).setValue(key, value);
-}
-
-void settingsRemove(const QString& key) {
-    store(0).remove(key);
-}
-
-// ---- MIME ----
-
-static const QMimeDatabase& mimeDb() {
-    static const QMimeDatabase db;
-    return db;
-}
-
-QString mimeNameForFile(const QString& path) {
-    if (path.isEmpty())
-        return {};
-    return mimeDb().mimeTypeForFile(path).name();
-}
-
-QString mimeComment(const QString& name) {
-    return mimeDb().mimeTypeForName(name).comment();
-}
-
-bool mimeInherits(const QString& name, const QString& parent) {
-    return mimeDb().mimeTypeForName(name).inherits(parent);
-}
-
-QStringList mimeAliases(const QString& name) {
-    return mimeDb().mimeTypeForName(name).aliases();
-}
-
-// ---- Icons ----
-
-bool hasThemeIcon(const QString& name) {
-    return QIcon::hasThemeIcon(name);
-}
-
-QStringList iconThemeSearchPaths() {
-    return QIcon::themeSearchPaths();
 }
 
 // ---- Key sequences ----
@@ -252,8 +140,8 @@ QSize imageSize(const QString& path) {
 
 // ---- Clipboard ----
 
-void clipboardWatch() {
-    QObject::connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, qApp, []() { clipboard_changed(); });
+void clipboardWatch(std::function<void()> onChange) {
+    QObject::connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, qApp, std::move(onChange));
 }
 
 void clipboardSetFiles(const QStringList& paths, bool cut) {
@@ -313,6 +201,11 @@ ClipboardState clipboardRead() {
 }
 
 // ---- Native drag ----
+
+static const QMimeDatabase& mimeDb() {
+    static const QMimeDatabase db;
+    return db;
+}
 
 static QString dragIconName(const QFileInfo& fi) {
     if (fi.isDir()) {
@@ -403,9 +296,9 @@ static QPixmap renderDragCard(const QStringList& paths, int cardW, int cardH, in
     return pixmap;
 }
 
-void startNativeDrag(const QStringList& paths, int cardWidth, int cardHeight, int iconSize) {
+void startNativeDrag(const QStringList& paths, int cardWidth, int cardHeight, int iconSize, std::function<void()> onFinished) {
     if (paths.isEmpty()) {
-        native_drag_finished();
+        onFinished();
         return;
     }
 
@@ -430,12 +323,12 @@ void startNativeDrag(const QStringList& paths, int cardWidth, int cardHeight, in
     // (e.g. switching tabs via hover-to-open resets the view), returning
     // into the destroyed handler frame would abort.
     QPointer<QDrag> dragGuard(drag);
-    QTimer::singleShot(0, qApp, [dragGuard]() {
+    QTimer::singleShot(0, qApp, [dragGuard, onFinished = std::move(onFinished)]() {
         if (dragGuard)
             dragGuard->exec(Qt::CopyAction | Qt::MoveAction, Qt::CopyAction);
         if (dragGuard)
             dragGuard->deleteLater();
-        native_drag_finished();
+        onFinished();
     });
 }
 
