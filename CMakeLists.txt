@@ -13,6 +13,11 @@ include(GNUInstallDirs)
 include(cmake/version.cmake)
 
 find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Concurrent Network Multimedia)
+find_package(KF6KIO 6.0 REQUIRED)
+find_package(KF6Solid 6.0 REQUIRED)
+find_package(KF6FileMetaData 6.0 REQUIRED)
+find_package(KF6CoreAddons 6.0 REQUIRED)
+find_package(KF6Service 6.0 REQUIRED)
 qt_standard_project_setup(REQUIRES 6.10)
 # Keep the QML module folder (build/qml/atlas) apart from the atlas binary.
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
@@ -61,7 +66,8 @@ target_include_directories(atlas PRIVATE ${ATLAS_INCLUDE_DIRS})
 target_compile_definitions(atlas PRIVATE ATLAS_VERSION="${ATLAS_VERSION}")
 target_link_libraries(atlas PRIVATE
     Qt::Core Qt::Gui Qt::Widgets Qt::Qml Qt::Quick Qt::QuickControls2
-    Qt::Concurrent Qt::Network Qt::Multimedia)
+    Qt::Concurrent Qt::Network Qt::Multimedia
+    KF6::KIOCore KF6::KIOGui KF6::KIOWidgets KF6::Solid KF6::FileMetaData KF6::CoreAddons KF6::Service)
 
 install(TARGETS atlas RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES assets/atlas.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
