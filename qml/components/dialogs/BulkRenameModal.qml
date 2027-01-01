@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import "../"
 import "../containers"
@@ -1234,7 +1234,7 @@ MouseArea {
                             boundsBehavior: Flickable.StopAtBounds
                             spacing: 4
 
-                            ScrollBar.vertical: StyledScrollBar {
+                            Controls.ScrollBar.vertical: StyledScrollBar {
                                 flickable: previewList
                             }
 

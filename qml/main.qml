@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import "components"
 import "components/tabs"
@@ -14,7 +14,7 @@ import "components/viewers"
 import "components/terminal"
 import atlas
 
-ApplicationWindow {
+Controls.ApplicationWindow {
     id: window
 
     title: TabManager.currentTab && TabManager.currentTab.title
