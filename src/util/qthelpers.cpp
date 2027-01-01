@@ -1,5 +1,7 @@
 #include "qthelpers.hpp"
 
+#include "paths.hpp"
+
 #include <QBuffer>
 #include <QClipboard>
 #include <QDrag>
@@ -148,7 +150,7 @@ void clipboardSetFiles(const QStringList& paths, bool cut) {
     QList<QUrl> urls;
     urls.reserve(paths.size());
     for (const QString& path : paths)
-        urls.append(QUrl::fromLocalFile(path));
+        urls.append(paths::toUrl(path));
 
     auto* mimeData = new QMimeData();
     mimeData->setUrls(urls);
@@ -170,10 +172,8 @@ ClipboardState clipboardRead() {
     if (mimeData->hasFormat(QStringLiteral("text/uri-list"))) {
         const QByteArray cutSelection = mimeData->data(QStringLiteral("application/x-kde-cutselection"));
         state.cut = !cutSelection.isEmpty() && cutSelection.at(0) == '1';
-        for (const QUrl& url : mimeData->urls()) {
-            if (url.isLocalFile())
-                state.files.append(url.toLocalFile());
-        }
+        for (const QUrl& url : mimeData->urls())
+            state.files.append(paths::fromUrl(url));
     }
 
     // Image data (screenshots, copied images, ...), re-encoded as PNG.
@@ -304,7 +304,7 @@ void startNativeDrag(const QStringList& paths, int cardWidth, int cardHeight, in
 
     QList<QUrl> urls;
     for (const QString& path : paths)
-        urls.append(QUrl::fromLocalFile(path));
+        urls.append(paths::toUrl(path));
     auto* mimeData = new QMimeData();
     mimeData->setUrls(urls);
     mimeData->setText(paths.join("\n"));
