@@ -49,11 +49,18 @@ public:
     Q_INVOKABLE void removeBookmarkByPath(const QString& path);
     Q_INVOKABLE void removePlaceByPath(const QString& path);
     Q_INVOKABLE void updatePlace(int index, const QString& name, const QString& iconName);
+    // Works for hidden places too, which have no row.
+    Q_INVOKABLE void updatePlaceByPath(const QString& path, const QString& name, const QString& iconName);
     Q_INVOKABLE bool isBookmarked(const QString& path) const;
     Q_INVOKABLE void toggleBookmark(const QString& path);
     Q_INVOKABLE void hidePlace(const QString& path);
     Q_INVOKABLE void unhidePlace(const QString& path);
     Q_INVOKABLE bool isPlaceHidden(const QString& path) const;
+    // Every place, hidden ones too, for the editor in Preferences: name,
+    // path, iconName, isCustom, hidden and movable.
+    Q_INVOKABLE QVariantList allPlaces() const;
+    // Moves a place by its position in allPlaces().
+    Q_INVOKABLE void moveAnyPlace(int fromIndex, int toIndex);
 
     [[nodiscard]] int rowCount(const QModelIndex& parent = {}) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
@@ -73,6 +80,7 @@ private:
 
     PlacesModel();
     void rebuild();
+    [[nodiscard]] QList<Row> collectRows(bool includeHidden) const;
     void applyRows(const QList<Row>& rows);
     void scheduleRebuild();
     [[nodiscard]] QModelIndex sourceFor(const QString& path) const;

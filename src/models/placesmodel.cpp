@@ -75,9 +75,10 @@ void PlacesModel::scheduleRebuild() {
     QTimer::singleShot(0, this, &PlacesModel::rebuild);
 }
 
-void PlacesModel::rebuild() {
-    m_rebuildPending = false;
-    const int oldCount = count();
+// The places Atlas lists, in order: every place and remote bookmark except
+// the ones Atlas shows elsewhere, with its own Recent row before the trash.
+// Hidden ones are left out unless asked for.
+QList<PlacesModel::Row> PlacesModel::collectRows(bool includeHidden) const {
     QList<Row> rows;
     int trashRow = -1;
     for (int i = 0; i < m_places->rowCount(); ++i) {
@@ -85,7 +86,7 @@ void PlacesModel::rebuild() {
         const auto group = m_places->groupType(idx);
         if (group != KFilePlacesModel::PlacesType && group != KFilePlacesModel::RemoteType)
             continue;
-        if (m_places->isHidden(idx))
+        if (!includeHidden && m_places->isHidden(idx))
             continue;
         const QUrl url = m_places->url(idx);
         // The file system root and remote:/ have their own homes in Atlas.
@@ -108,13 +109,19 @@ void PlacesModel::rebuild() {
             key += QLatin1Char('#');
         rows.append({ QPersistentModelIndex(idx), key });
     }
-    if (!m_recentHidden) {
+    if (includeHidden || !m_recentHidden) {
         if (trashRow >= 0)
             rows.insert(trashRow, Row {});
         else
             rows.append(Row {});
     }
-    applyRows(rows);
+    return rows;
+}
+
+void PlacesModel::rebuild() {
+    m_rebuildPending = false;
+    const int oldCount = count();
+    applyRows(collectRows(false));
     if (count() != oldCount)
         Q_EMIT countChanged();
 }
@@ -202,6 +209,47 @@ void PlacesModel::movePlace(int fromIndex, int toIndex) {
     m_places->movePlace(sourceFrom, sourceTo);
 }
 
+QVariantList PlacesModel::allPlaces() const {
+    QVariantList list;
+    for (const Row& row : collectRows(true)) {
+        QVariantMap m;
+        if (!row.source.isValid()) {
+            m[QStringLiteral("name")] = QStringLiteral("Recent");
+            m[QStringLiteral("path")] = paths::recentLocation();
+            m[QStringLiteral("iconName")] = QStringLiteral("history");
+            m[QStringLiteral("isCustom")] = false;
+            m[QStringLiteral("hidden")] = m_recentHidden;
+            m[QStringLiteral("movable")] = false;
+        } else {
+            const QModelIndex idx = row.source;
+            m[QStringLiteral("name")] = m_places->text(idx);
+            m[QStringLiteral("path")] = paths::fromUrl(m_places->url(idx));
+            m[QStringLiteral("iconName")] = materialIcon(m_places->data(idx, KFilePlacesModel::IconNameRole).toString(), true);
+            m[QStringLiteral("isCustom")] = m_places->bookmarkForIndex(idx).metaDataItem(QStringLiteral("isSystemItem")) != QLatin1String("true");
+            m[QStringLiteral("hidden")] = m_places->isHidden(idx);
+            m[QStringLiteral("movable")] = true;
+        }
+        list.append(m);
+    }
+    return list;
+}
+
+void PlacesModel::moveAnyPlace(int fromIndex, int toIndex) {
+    const QList<Row> rows = collectRows(true);
+    if (fromIndex == toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= rows.size() || toIndex >= rows.size())
+        return;
+    if (!rows.at(fromIndex).source.isValid())
+        return;
+    // KFilePlacesModel moves an item before a row; find the source row that
+    // should follow it. Recent has no row of its own, so skip past it.
+    int target = toIndex > fromIndex ? toIndex + 1 : toIndex;
+    while (target < rows.size() && !rows.at(target).source.isValid())
+        ++target;
+    const int sourceFrom = rows.at(fromIndex).source.row();
+    const int sourceTo = target < rows.size() ? rows.at(target).source.row() : m_places->rowCount();
+    m_places->movePlace(sourceFrom, sourceTo);
+}
+
 void PlacesModel::removeBookmark(int index) {
     removePlace(index);
 }
@@ -237,6 +285,12 @@ void PlacesModel::updatePlace(int index, const QString& name, const QString& ico
         return;
     const QModelIndex idx = m_rows.at(index).source;
     m_places->editPlace(idx, name, m_places->url(idx), iconName);
+}
+
+void PlacesModel::updatePlaceByPath(const QString& path, const QString& name, const QString& iconName) {
+    const QModelIndex idx = sourceFor(path);
+    if (idx.isValid())
+        m_places->editPlace(idx, name, m_places->url(idx), iconName);
 }
 
 bool PlacesModel::isBookmarked(const QString& path) const {
