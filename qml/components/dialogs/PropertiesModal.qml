@@ -167,7 +167,7 @@ MouseArea {
                             Layout.fillWidth: true
                             spacing: 12
                             StyledText { Layout.preferredWidth: 120; text: meta.isDir ? qsTr("Contents:") : qsTr("Size:"); font: Tokens.font.label.medium; color: Colours.palette.m3onSurfaceVariant }
-                            StyledText { Layout.fillWidth: true; text: meta.isDir ? qsTr("%1 items").arg(meta.itemCount) : meta.formattedSize; font: Tokens.font.body.medium; color: Colours.palette.m3onSurface; elide: Text.ElideRight }
+                            StyledText { Layout.fillWidth: true; text: meta.isDir ? (meta.itemCount === 1 ? qsTr("1 item") : qsTr("%1 items").arg(meta.itemCount)) : meta.formattedSize; font: Tokens.font.body.medium; color: Colours.palette.m3onSurface; elide: Text.ElideRight }
                         }
                         RowLayout {
                             visible: meta.imageDimensions.length > 0

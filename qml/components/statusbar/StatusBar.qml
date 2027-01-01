@@ -40,7 +40,7 @@ StyledRect {
 
         const parts = [];
         if (root.activeModel)
-            parts.push(qsTr("%1 items").arg(root.activeModel.count));
+            parts.push(root.activeModel.count === 1 ? qsTr("1 item") : qsTr("%1 items").arg(root.activeModel.count));
         if (root.activeModel && root.activeModel.directorySizeFormatted.length > 0)
             parts.push(qsTr("%1 total").arg(root.activeModel.directorySizeFormatted));
         if (AppController.showFreeSpace && root.activeTab) {
