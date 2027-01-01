@@ -209,7 +209,10 @@ StyledRect {
 
                 anchors.fill: parent
                 anchors.margins: Tokens.padding.extraSmall
-                visible: !root.isEditingPath
+                // Hidden by opacity, not visibility: an invisible ButtonRow
+                // measures no height and the pill would collapse.
+                opacity: root.isEditingPath ? 0 : 1
+                enabled: !root.isEditingPath
 
                 spacing: Tokens.spacing.extraSmall
 
