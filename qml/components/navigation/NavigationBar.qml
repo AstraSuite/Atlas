@@ -873,6 +873,19 @@ StyledRect {
         }
     }
 
+    // Whether a window-space point lands on the address bar, its suggestions
+    // or the search button, where clicks shouldn't dismiss them.
+    function ownsPoint(gx: real, gy: real): bool {
+        for (const item of [location, suggestionsPopup, searchButton]) {
+            if (!item || !item.visible)
+                continue;
+            const p = item.mapFromItem(null, gx, gy);
+            if (p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height)
+                return true;
+        }
+        return false;
+    }
+
     function cancelAddressEdit() {
         showSuggestions = false;
         isEditingPath = false;

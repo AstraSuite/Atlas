@@ -562,6 +562,9 @@ Item {
             }
 
             Keys.onEscapePressed: {
+                // An open search closes first; the selection clears on the next Esc.
+                if (typeof floatingDismiss !== "undefined" && floatingDismiss.dismissOne())
+                    return;
                 currentIndex = -1;
                 root.selectedPaths = [];
             }

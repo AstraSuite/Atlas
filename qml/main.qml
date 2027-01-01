@@ -739,6 +739,88 @@ ApplicationWindow {
             id: mediaViewerModal
         }
 
+        // The address-bar editor, the subfolder search and the footer filter
+        // close on a click elsewhere. A click on a file keeps a search, so a
+        // result can be picked; the click itself always goes through.
+        MouseArea {
+            id: floatingDismiss
+
+            readonly property bool modalOpen: mediaViewerModal.expanded || newItemModal.expanded || editPlaceModal.expanded || compressModal.expanded || openWithModal.expanded || preferencesModal.expanded || mediaToolsModal.expanded || runnerGameModal.isOpen || vectorBloomOverlay.isOpen
+
+            // Whether the point is on a file: any visible item under it that
+            // carries a file entry, not only the topmost one.
+            function onFile(gx: real, gy: real): bool {
+                const walk = item => {
+                    if (!item.visible)
+                        return false;
+                    const p = item.mapFromItem(null, gx, gy);
+                    if (item.clip && (p.x < 0 || p.y < 0 || p.x >= item.width || p.y >= item.height))
+                        return false;
+                    const hit = p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height;
+                    if (hit && item.modelData !== undefined && item.modelData !== null && item.modelData.path !== undefined)
+                        return true;
+                    for (const child of item.children) {
+                        if (walk(child))
+                            return true;
+                    }
+                    return false;
+                };
+                return walk(splitContainer);
+            }
+
+            // Closes the innermost open one; false if none was open.
+            function dismissOne(): bool {
+                if (!enabled)
+                    return false;
+                if (navBar.isEditingPath && navBar.showSuggestions)
+                    navBar.showSuggestions = false;
+                else if (navBar.isEditingPath)
+                    navBar.cancelAddressEdit();
+                else if (navBar.isDeepSearching)
+                    navBar.closeDeepSearch();
+                else if (searchWrapper.open)
+                    footerSearch.close();
+                else
+                    return false;
+                return true;
+            }
+
+            function insideFooter(gx: real, gy: real): bool {
+                const p = footerSearch.mapFromItem(null, gx, gy);
+                return p.x >= 0 && p.y >= 0 && p.x < footerSearch.width && p.y < footerSearch.height;
+            }
+
+            anchors.fill: parent
+            z: 1000
+            enabled: !modalOpen && (navBar.isEditingPath || navBar.isDeepSearching || searchWrapper.open)
+            acceptedButtons: Qt.AllButtons
+            propagateComposedEvents: true
+
+            onPressed: mouse => {
+                mouse.accepted = false;
+                const g = mapToItem(null, mouse.x, mouse.y);
+                if (navBar.ownsPoint(g.x, g.y))
+                    return;
+                if (navBar.isEditingPath) {
+                    navBar.cancelAddressEdit();
+                    return;
+                }
+                const file = onFile(g.x, g.y);
+                if (navBar.isDeepSearching && !file)
+                    navBar.closeDeepSearch();
+                if (searchWrapper.open && !insideFooter(g.x, g.y) && !file)
+                    footerSearch.close();
+            }
+        }
+
+        // Esc closes them too, wherever the keyboard focus went.
+        Shortcut {
+            sequences: ["Escape"]
+            context: Qt.ApplicationShortcut
+            enabled: floatingDismiss.enabled
+            onActivated: floatingDismiss.dismissOne()
+        }
+
         // Preferences / Settings Modal
         PreferencesModal {
             onEditPlaceRequested: (idx, name, path, iconName, custom) => {
