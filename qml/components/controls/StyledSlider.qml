@@ -3,8 +3,7 @@
 //
 // Atlas changes: interaction() and released() carry the slider's value rather
 // than its 0–1 position, so callers with a from/to range (seeking, scroll
-// speed) need no conversion; under TTY the slider is a text bar; the wavy
-// variant is left out, since it needs caelestia's WavyLine item.
+// speed) need no conversion; under TTY the slider is a text bar.
 
 pragma ComponentBehavior: Bound
 
@@ -16,6 +15,10 @@ import atlas
 T.Slider {
     id: root
 
+    property bool wavy
+    property bool animateWave
+    property real waveFrequency: 6
+    property int waveDuration: 1000
     property int radius: Tokens.rounding.medium
     property bool interactionOnMove: true
     property real handleHeight
@@ -120,19 +123,14 @@ T.Slider {
                 }
             }
 
-            StyledRect {
+            Loader {
                 id: filled
 
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
+                asynchronous: true
 
-                implicitWidth: root.filledWidth
-                implicitHeight: root.height
-
-                radius: root.radius
-                topRightRadius: Tokens.rounding.extraSmall / 2
-                bottomRightRadius: Tokens.rounding.extraSmall / 2
-                color: root.fgColour
+                sourceComponent: root.wavy ? waveComp : lineComp
             }
 
             Repeater {
@@ -153,12 +151,55 @@ T.Slider {
                     implicitHeight: 4
                     radius: Tokens.rounding.full
                     color: onFilled ? root.bgColour : root.fgColour
-                    opacity: nearHandle ? 0 : 1
+                    opacity: nearHandle || (root.wavy && onFilled) ? 0 : 1
 
                     Behavior on opacity {
                         Anim {
                             type: Anim.DefaultEffects
                         }
+                    }
+                }
+            }
+
+            Component {
+                id: lineComp
+
+                StyledRect {
+                    implicitWidth: root.filledWidth
+                    implicitHeight: root.height
+
+                    radius: root.radius
+                    topRightRadius: Tokens.rounding.extraSmall / 2
+                    bottomRightRadius: Tokens.rounding.extraSmall / 2
+                    color: root.fgColour
+                }
+            }
+
+            Component {
+                id: waveComp
+
+                WavyLine {
+                    lineWidth: root.height * 0.7
+                    frequency: root.waveFrequency
+                    startX: x
+                    fullLength: root.width - handle.implicitWidth - handle.anchors.leftMargin * 2
+                    color: root.fgColour
+
+                    implicitWidth: root.filledWidth
+                    implicitHeight: lineWidth * amplitudeMultiplier * 2 + lineWidth
+
+                    Anim on waveProgress {
+                        running: true
+                        paused: !root.animateWave
+                        from: 0
+                        to: 1
+                        duration: root.waveDuration
+                        easing.type: Easing.Linear
+                        loops: Animation.Infinite
+                    }
+
+                    Behavior on color {
+                        CAnim {}
                     }
                 }
             }
