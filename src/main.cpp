@@ -9,7 +9,6 @@
 #include <QApplication>
 #include <QtQml/qqmlextensionplugin.h>
 #include <QQmlApplicationEngine>
-#include <QUrl>
 
 // The vendored M3Shapes, linked in statically (import AtlasShapes).
 Q_IMPORT_QML_PLUGIN(AtlasShapesPlugin)
@@ -32,7 +31,7 @@ int main(int argc, char** argv) {
     engine.addImageProvider(QStringLiteral("icon"), new atlas::core::IconImageProvider());
     engine.addImageProvider(QStringLiteral("thumb"), new atlas::core::ThumbnailImageProvider());
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.load(QUrl(QStringLiteral("qrc:/qt/qml/atlas/qml/main.qml")));
+    engine.loadFromModule(QStringLiteral("atlas"), QStringLiteral("Main"));
 
     return app.exec();
 }
