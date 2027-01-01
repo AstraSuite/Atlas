@@ -159,7 +159,7 @@ MouseArea {
                     implicitWidth: itemRow.implicitWidth + Tokens.padding.medium * 2
                     implicitHeight: Colours.tty ? 26 : 36
                     radius: Tokens.rounding.medium
-                    color: !Colours.tty && ((itemHover.containsMouse || (menuItem.modelData.hasSubmenu && root.submenuOpen))) ? Colours.tPalette.m3surfaceContainerHigh : "transparent"
+                    color: "transparent"
 
                     TtyMenuRow {
                         anchors.fill: parent
@@ -203,11 +203,11 @@ MouseArea {
                         }
                     }
 
-                    MouseArea {
+                    StateLayer {
                         id: itemHover
-                        anchors.fill: parent
                         hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        manualHoverOverride: menuItem.modelData.hasSubmenu === true && root.submenuOpen
+                        stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                         onContainsMouseChanged: {
                             if (menuItem.modelData.hasSubmenu) {
                                 if (containsMouse) {
@@ -363,11 +363,10 @@ MouseArea {
                         }
                     }
 
-                    MouseArea {
+                    StateLayer {
                         id: subHover
-                        anchors.fill: parent
                         hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                         onClicked: {
                             AppController.placesIconSize = sizeItem.modelData.size;
                             root.submenuOpen = false;
