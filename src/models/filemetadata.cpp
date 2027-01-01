@@ -258,6 +258,15 @@ void FileMetadata::reload() {
         Q_EMIT mediaDetailsChanged();
         return;
     }
+    // Recent is Atlas's own view; recentlyused:/ would need Plasma Activities.
+    if (paths::isRecent(m_path)) {
+        m_name = tr("Recent");
+        m_isDir = true;
+        m_mimeType = QStringLiteral("inode/directory");
+        Q_EMIT metadataChanged();
+        Q_EMIT mediaDetailsChanged();
+        return;
+    }
     const QUrl url = paths::toUrl(m_path);
     if (url.isLocalFile()) {
         const QFileInfo info(url.toLocalFile());
