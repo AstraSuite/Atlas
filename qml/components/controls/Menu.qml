@@ -9,9 +9,20 @@ import "../effects"
 MouseArea {
     id: root
 
+    enum Side {
+        Top,
+        Bottom,
+        Left,
+        Right
+    }
+
     required property Item attachTo
     property real marginX
     property real marginY
+    property int attachSideX: Menu.Right
+    property int attachSideY: Menu.Bottom
+    property int thisSideX: Menu.Right
+    property int thisSideY: Menu.Top
 
     property list<MenuItem> items
     property MenuItem active: items[0] ?? null
@@ -105,14 +116,20 @@ MouseArea {
             const item = root.attachTo;
             if (!item || !root.parent)
                 return 0;
-            return item.mapToItem(root.parent, item.width - width, 0).x + root.marginX;
+            let off = root.attachSideX === Menu.Left ? 0 : item.width;
+            if (root.thisSideX === Menu.Right)
+                off -= width;
+            return item.mapToItem(root.parent, off, 0).x + root.marginX;
         }
         y: {
             root.transformSync; // force updates
             const item = root.attachTo;
             if (!item || !root.parent)
                 return 0;
-            return item.mapToItem(root.parent, 0, item.height).y + root.marginY;
+            let off = root.attachSideY === Menu.Top ? 0 : item.height;
+            if (root.thisSideY === Menu.Bottom)
+                off -= height;
+            return item.mapToItem(root.parent, 0, off).y + root.marginY;
         }
 
         radius: Tokens.rounding.large
@@ -124,7 +141,7 @@ MouseArea {
 
         transform: Scale {
             yScale: root.expanded ? 1 : 0.1
-            origin.y: 0
+            origin.y: root.thisSideY === Menu.Bottom ? menu.height : 0
 
             Behavior on yScale {
                 Anim {}
