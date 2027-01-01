@@ -52,36 +52,22 @@ StyledRect {
                 font: Tokens.font.body.builders.large.weight(Font.Bold).build()
             }
 
-            StyledRect {
+            IconButton {
+                id: cfgHover
+
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 implicitWidth: 26
                 implicitHeight: 26
-                radius: Tokens.rounding.full
-                color: cfgHover.containsMouse ? Qt.alpha(Colours.palette.m3onSurface, 0.08) : Colours.tty ? Colours.palette.m3surface : "transparent"
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "tune"
-                    fontStyle: Tokens.font.icon.small
-                    color: cfgHover.containsMouse ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
-                    fill: cfgHover.containsMouse ? 1 : 0
-
-                    Behavior on color { CAnim {} }
-                    Behavior on fill { Anim { type: Anim.DefaultEffects } }
-                }
-
-                MouseArea {
-                    id: cfgHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.managePlacesRequested()
-                }
+                type: IconButton.Text
+                isRound: true
+                icon: "tune"
+                font: Tokens.font.icon.small
+                onClicked: root.managePlacesRequested()
 
                 StyledToolTip {
                     text: qsTr("Configure Places")
-                    visible: cfgHover.containsMouse
+                    visible: cfgHover.hovered
                 }
             }
         }
