@@ -856,10 +856,8 @@ StyledRect {
         Layout.fillHeight: true
         Layout.topMargin: Tokens.padding.medium
         Layout.bottomMargin: Tokens.padding.medium
-        implicitWidth: {
-            const w = height - Tokens.padding.extraSmall * 2;
-            return w + (w % 2);
-        }
+        // As wide as it is tall, so a filled or tonal one is a circle.
+        implicitWidth: height
 
         type: IconButton.Text
         isRound: true
