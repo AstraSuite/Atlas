@@ -27,6 +27,12 @@ MouseArea {
     property list<MenuItem> items
     property MenuItem active: items[0] ?? null
     property bool expanded
+    // Modal menus catch clicks outside to close; a non-modal one lets them
+    // through, for menus that belong to a field still being typed in.
+    property bool modal: true
+    // At least this wide, e.g. the field the menu drops from.
+    property real minWidth: 200
+    readonly property alias popup: menu
 
     signal itemSelected(item: MenuItem)
 
@@ -36,8 +42,8 @@ MouseArea {
     }
     anchors.fill: parent
 
-    enabled: expanded
-    hoverEnabled: expanded
+    enabled: expanded && modal
+    hoverEnabled: expanded && modal
     cursorShape: expanded ? Qt.ArrowCursor : undefined
     onClicked: expanded = false
 
@@ -136,7 +142,7 @@ MouseArea {
         // TTY draws no shadows
         level: Colours.tty ? 0 : 2
 
-        implicitWidth: Math.max(200, column.implicitWidth + column.anchors.leftMargin * 2)
+        implicitWidth: Math.max(root.minWidth, column.implicitWidth + column.anchors.leftMargin * 2)
         implicitHeight: column.implicitHeight + column.anchors.topMargin + column.anchors.bottomMargin
 
         transform: Scale {
