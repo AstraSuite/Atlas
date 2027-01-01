@@ -1,116 +1,161 @@
-// The Preferences pages as an M3 Expressive expanded navigation rail
-// (m3.material.io/components/navigation-rail/specs): 56dp items whose
-// pill indicator hugs the icon and label, secondary-container when active,
-// and a target area spanning the full width of the rail.
+// The Preferences pages as an M3 Expressive navigation rail
+// (m3.material.io/components/navigation-rail/specs). Expanded: 56dp items
+// whose pill indicator hugs the icon and label. Collapsed: a 96dp rail with
+// a 56x32dp indicator around the icon and the label underneath. The menu
+// button at the top switches between them; the layout morphs in between.
 
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import atlas
 import "../"
 import "../containers"
+import "../controls"
 
-VerticalFadeFlickable {
+Item {
     id: root
 
     // [{ label, icon }]
     property var pages: []
     property int currentIndex: 0
+    property bool expanded: true
+
+    // 0 collapsed, 1 expanded; everything below interpolates on it.
+    property real progress: expanded ? 1 : 0
+
+    readonly property real collapsedWidth: 96
+    readonly property real expandedWidth: 220
 
     signal selected(int index)
 
-    implicitWidth: 220
-    contentHeight: content.implicitHeight
-    boundsBehavior: Flickable.StopAtBounds
+    function mix(a: real, b: real): real {
+        return a + (b - a) * progress;
+    }
+
+    Behavior on progress {
+        Anim {
+            type: Anim.DefaultSpatial
+        }
+    }
+
+    implicitWidth: mix(collapsedWidth, expandedWidth)
     clip: true
-    fadeAmount: 0.08
 
-    Column {
-        id: content
+    IconButton {
+        id: menuButton
 
-        anchors.left: parent.left
-        anchors.right: parent.right
+        x: root.mix((root.collapsedWidth - width) / 2, 4)
+        y: (56 - height) / 2
+        type: IconButton.Text
+        isRound: true
+        icon: root.expanded ? "menu_open" : "menu"
+        onClicked: root.expanded = !root.expanded
 
-        Repeater {
-            model: root.pages
+        StyledToolTip {
+            text: root.expanded ? qsTr("Collapse") : qsTr("Expand")
+            visible: menuButton.hovered
+        }
+    }
 
-            Item {
-                id: item
+    VerticalFadeFlickable {
+        anchors.fill: parent
+        anchors.topMargin: 56 + Tokens.spacing.small
+        contentHeight: content.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        fadeAmount: 0.08
 
-                required property var modelData
-                required property int index
+        Column {
+            id: content
 
-                readonly property bool active: index === root.currentIndex
+            width: root.width
+            spacing: root.mix(Tokens.spacing.small, 0)
 
-                width: content.width
-                height: 56
+            Repeater {
+                model: root.pages
 
-                // Active indicator: a full pill around the icon and label.
-                StyledRect {
-                    id: indicator
+                Item {
+                    id: item
 
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    implicitWidth: Math.min(parent.width, row.implicitWidth + 32)
-                    implicitHeight: 56
-                    radius: Tokens.rounding.full
-                    color: item.active ? Colours.palette.m3secondaryContainer : Qt.alpha(Colours.palette.m3secondaryContainer, 0)
+                    required property var modelData
+                    required property int index
 
-                    Behavior on color {
-                        CAnim {}
-                    }
+                    readonly property bool active: index === root.currentIndex
+                    // Labels swap size and place halfway, hidden by the fade.
+                    readonly property bool wide: root.progress > 0.5
 
-                    StateLayer {
-                        id: stateLayer
+                    width: content.width
+                    height: root.mix(32 + 4 + (item.wide ? 16 : labelText.height) + 4, 56)
 
-                        anchors.fill: parent
-                        radius: parent.radius
-                        color: item.active ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
-                        onClicked: root.selected(item.index)
-                    }
+                    StyledRect {
+                        id: indicator
 
-                    RowLayout {
-                        id: row
+                        x: root.mix((root.collapsedWidth - 56) / 2, 0)
+                        width: root.mix(56, Math.min(item.width, 16 + icon.width + Tokens.spacing.small + labelMeasure.implicitWidth + 16))
+                        height: root.mix(32, 56)
+                        radius: Tokens.rounding.full
+                        color: item.active ? Colours.palette.m3secondaryContainer : Qt.alpha(Colours.palette.m3secondaryContainer, 0)
 
-                        anchors.left: parent.left
-                        anchors.leftMargin: 16
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, indicator.width - 32)
-                        spacing: Tokens.spacing.small
+                        Behavior on color {
+                            CAnim {}
+                        }
 
-                        MaterialIcon {
-                            visible: !Colours.tty
-                            text: item.modelData.icon
+                        StateLayer {
+                            anchors.fill: parent
+                            radius: parent.radius
                             color: item.active ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
-                            pointSize: 18
-                            fill: item.active ? 1 : 0
+                            onClicked: root.selected(item.index)
+                        }
+                    }
 
-                            Behavior on fill {
-                                Anim {
-                                    type: Anim.DefaultEffects
-                                }
+                    MaterialIcon {
+                        id: icon
+
+                        x: root.mix(indicator.x + (56 - width) / 2, 16)
+                        y: indicator.y + (indicator.height - height) / 2
+                        text: item.modelData.icon
+                        color: item.active ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
+                        pointSize: 18
+                        fill: item.active ? 1 : 0
+
+                        Behavior on fill {
+                            Anim {
+                                type: Anim.DefaultEffects
                             }
                         }
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: item.modelData.label
-                            color: item.active ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
-                            font: Tokens.font.label.large
-                            elide: Text.ElideRight
-                        }
                     }
-                }
 
-                // The target area spans the rail, even where the pill doesn't.
-                MouseArea {
-                    anchors.left: indicator.right
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.selected(item.index)
+                    StyledText {
+                        id: labelText
+
+                        x: item.wide ? icon.x + icon.width + Tokens.spacing.small : (root.collapsedWidth - width) / 2
+                        y: item.wide ? indicator.y + (indicator.height - height) / 2 : indicator.y + indicator.height + 4
+                        width: item.wide ? Math.min(implicitWidth, item.width - x - 16) : root.collapsedWidth - 8
+                        opacity: Math.abs(root.progress * 2 - 1)
+                        text: item.modelData.label
+                        color: item.active ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
+                        font: item.wide ? Tokens.font.label.large : Tokens.font.label.medium
+                        horizontalAlignment: item.wide ? Text.AlignLeft : Text.AlignHCenter
+                        wrapMode: item.wide ? Text.NoWrap : Text.WordWrap
+                        maximumLineCount: item.wide ? 1 : 2
+                        elide: Text.ElideRight
+                    }
+
+                    TextMetrics {
+                        id: labelMeasure
+
+                        property real implicitWidth: advanceWidth
+                        text: item.modelData.label
+                        font: Tokens.font.label.large
+                    }
+
+                    // The target area spans the rail, even where the pill doesn't.
+                    MouseArea {
+                        anchors.fill: parent
+                        z: -1
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.selected(item.index)
+                    }
                 }
             }
         }

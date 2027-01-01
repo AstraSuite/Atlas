@@ -256,7 +256,7 @@ MouseArea {
 
                     // Pages, as an M3 expanded navigation rail down the left.
                     PreferencesNav {
-                        Layout.preferredWidth: Math.min(220, modalCard.width * 0.3)
+                        Layout.preferredWidth: implicitWidth
                         Layout.fillHeight: true
                         currentIndex: root.currentCategory
                         pages: [
