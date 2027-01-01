@@ -607,29 +607,47 @@ StyledRect {
                 visible: parent.hovered
             }
         }
-        // An M3 connected button group: touching buttons with round outer
-        // corners and small inner ones; the selected one becomes a pill.
-        ButtonRow {
-            spacing: 2
+        // View mode as caelestia's split button: the left half steps to the
+        // next mode, the arrow lists them all.
+        SplitButton {
+            id: viewModeButton
 
-            ViewButton {
-                icon: "grid_view"
-                mode: 0
-                first: true
-                tip: qsTr("Icons view (Ctrl+1)")
-            }
+            readonly property int mode: root.activeTab ? root.activeTab.viewMode : 0
 
-            ViewButton {
-                icon: "view_list"
-                mode: 1
-                tip: qsTr("Details view (Ctrl+2)")
-            }
+            Layout.alignment: Qt.AlignVCenter
+            type: SplitButton.Tonal
+            horizontalPadding: Tokens.padding.small
+            verticalPadding: Tokens.padding.extraSmall
+            disabled: !root.activeTab
 
-            ViewButton {
-                icon: "view_compact"
-                mode: 2
-                last: true
-                tip: qsTr("Compact view (Ctrl+3)")
+            active: menuItems[Math.max(0, Math.min(menuItems.length - 1, mode))]
+            stateLayer.onClicked: if (root.activeTab) root.activeTab.viewMode = (mode + 1) % menuItems.length
+            menu.onItemSelected: item => { if (root.activeTab) root.activeTab.viewMode = item.value; }
+
+            menuItems: [
+                MenuItem {
+                    icon: "grid_view"
+                    text: qsTr("Icons")
+                    activeText: ""
+                    value: 0
+                },
+                MenuItem {
+                    icon: "view_list"
+                    text: qsTr("Details")
+                    activeText: ""
+                    value: 1
+                },
+                MenuItem {
+                    icon: "view_compact"
+                    text: qsTr("Compact")
+                    activeText: ""
+                    value: 2
+                }
+            ]
+
+            StyledToolTip {
+                text: qsTr("View mode (Ctrl+1, Ctrl+2, Ctrl+3)")
+                visible: viewModeButton.stateLayer.containsMouse && !viewModeButton.expanded
             }
         }
 
@@ -684,29 +702,4 @@ StyledRect {
         }
     }
 
-    // The view modes as tonal toggles, like the HeaderBar's hidden-files one.
-    component ViewButton: NavButton {
-        id: viewButton
-
-        required property int mode
-        property bool first
-        property bool last
-        readonly property real full: height / 2
-        property real innerRadius: internalChecked ? full : pressed ? Tokens.rounding.extraSmall : Tokens.rounding.small
-
-        Behavior on innerRadius {
-            Anim {
-                type: Anim.FastSpatial
-            }
-        }
-
-        isRound: false
-        topLeftRadius: first ? full : innerRadius
-        bottomLeftRadius: first ? full : innerRadius
-        topRightRadius: last ? full : innerRadius
-        bottomRightRadius: last ? full : innerRadius
-        type: IconButton.Tonal
-        internalChecked: root.activeTab !== null && root.activeTab.viewMode === mode
-        onClicked: if (root.activeTab) root.activeTab.viewMode = mode
-    }
 }
