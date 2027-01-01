@@ -95,6 +95,33 @@ StyledRect {
         showSuggestions = pathSuggestions.length > 0;
     }
 
+    // Rebuilds the menu's items from the suggestions, at most eight.
+    onPathSuggestionsChanged: {
+        const old = suggestionsMenu.items.slice();
+        const made = [];
+        for (let i = 0; i < Math.min(pathSuggestions.length, 8); i++) {
+            const s = pathSuggestions[i];
+            made.push(suggestionItem.createObject(root, {
+                text: s.displayPath,
+                icon: s.icon || (s.isDir ? "folder" : "description"),
+                trailingIcon: s.isDir ? "chevron_right" : "",
+                value: i
+            }));
+        }
+        suggestionsMenu.items = made;
+        for (const o of old)
+            o.destroy();
+        syncSuggestionsMenu();
+    }
+
+    // Set, not bound: the menu closes itself when an item is picked.
+    function syncSuggestionsMenu() {
+        suggestionsMenu.expanded = isEditingPath && showSuggestions && suggestionsMenu.items.length > 0;
+    }
+
+    onShowSuggestionsChanged: syncSuggestionsMenu()
+    onIsEditingPathChanged: syncSuggestionsMenu()
+
     function applySuggestion(index) {
         if (index < 0 || index >= pathSuggestions.length) return;
         let item = pathSuggestions[index];
@@ -625,88 +652,29 @@ StyledRect {
                 }
             }
 
-            // Autocompletion Suggestions Dropdown Popup
-            StyledRect {
-                id: suggestionsPopup
-                visible: root.isEditingPath && root.showSuggestions && root.pathSuggestions.length > 0
-                z: 300
-                y: parent.height + 4
-                anchors.left: parent.left
-                width: Math.max(parent.width, 360)
-                implicitHeight: Math.min(suggestionsList.contentHeight + Tokens.padding.extraSmall * 2, 240)
-                radius: Tokens.rounding.large
-                color: Colours.palette.m3surfaceContainerLow
-                border.color: Colours.palette.m3outlineVariant
-                border.width: 1
+        }
 
-                ListView {
-                    id: suggestionsList
-                    anchors.fill: parent
-                    anchors.margins: Tokens.padding.extraSmall
-                    clip: true
-                    model: root.pathSuggestions
-                    spacing: 2
+        // Path suggestions, in the same menu the split buttons use.
+        Menu {
+            id: suggestionsMenu
 
-                    ScrollBar.vertical: StyledScrollBar {
-                        flickable: suggestionsList
-                    }
-
-                    delegate: StyledRect {
-                        id: suggItem
-                        required property int index
-                        required property var modelData
-
-                        width: suggestionsList.width
-                        implicitHeight: 32
-                        radius: Tokens.rounding.small
-                        color: (root.selectedSuggestionIndex === index || suggHover.containsMouse) ? Colours.tPalette.m3surfaceContainerHigh : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Tokens.padding.small
-                            anchors.rightMargin: Tokens.padding.small
-                            spacing: Tokens.spacing.small
-
-                            MaterialIcon {
-                                text: suggItem.modelData.icon || (suggItem.modelData.isDir ? "folder" : "description")
-                                color: suggItem.modelData.isDir ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-                                fontStyle: Tokens.font.icon.small
-                            }
-
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: suggItem.modelData.displayPath
-                                font: Tokens.font.body.small
-                                color: Colours.palette.m3onSurface
-                                elide: Text.ElideMiddle
-                            }
-
-                            StyledText {
-                                visible: suggItem.modelData.isDir
-                                text: qsTr("Folder")
-                                font: Tokens.font.label.small
-                                color: Colours.palette.m3outline
-                            }
-                        }
-
-                        MouseArea {
-                            id: suggHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.applySuggestion(suggItem.index);
-                                pathInput.forceActiveFocus();
-                            }
-                            onDoubleClicked: {
-                                root.commitPath(suggItem.modelData.displayPath);
-                            }
-                        }
-                    }
-                }
+            attachTo: location
+            minWidth: location.width
+            attachSideX: Menu.Left
+            thisSideX: Menu.Left
+            marginY: Tokens.spacing.small
+            modal: false
+            active: root.selectedSuggestionIndex >= 0 ? (items[root.selectedSuggestionIndex] ?? null) : null
+            onItemSelected: item => {
+                root.applySuggestion(item.value);
+                pathInput.forceActiveFocus();
             }
+        }
 
+        Component {
+            id: suggestionItem
 
+            MenuItem {}
         }
 
         // Search subfolders: turns the address bar into a search field.
@@ -876,7 +844,7 @@ StyledRect {
     // Whether a window-space point lands on the address bar, its suggestions
     // or the search button, where clicks shouldn't dismiss them.
     function ownsPoint(gx: real, gy: real): bool {
-        for (const item of [location, suggestionsPopup, searchButton]) {
+        for (const item of [location, suggestionsMenu.expanded ? suggestionsMenu.popup : null, searchButton]) {
             if (!item || !item.visible)
                 continue;
             const p = item.mapFromItem(null, gx, gy);
