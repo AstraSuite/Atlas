@@ -13,6 +13,7 @@ MouseArea {
     id: root
 
     readonly property var request: PromptService.current
+    readonly property bool richText: kind !== "conflict" && /^\s*<(html|qt)>/i.test(request.text ?? "")
     readonly property string kind: request.kind ?? ""
     readonly property bool expanded: PromptService.active
     property bool applyToAll: false
@@ -163,11 +164,13 @@ MouseArea {
                     ? (root.request.overwriteItself
                         ? qsTr("\"%1\" cannot be copied onto itself.").arg(root.request.name)
                         : qsTr("\"%1\" already exists in %2.").arg(root.request.name).arg(root.request.destinationDir))
-                    : (root.request.text ?? "")
+                    : root.richText ? root.request.text.replace(/<pre>([\s\S]*?)<\/pre>/gi, "<p><tt>$1</tt></p>") : (root.request.text ?? "")
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.medium
-                wrapMode: Text.Wrap
-                textFormat: Text.PlainText
+                // Some workers (sftp's host check) send HTML, with keys in
+                // <pre>, which never wraps; names in conflicts stay plain.
+                wrapMode: root.richText ? Text.WrapAtWordBoundaryOrAnywhere : Text.Wrap
+                textFormat: root.richText ? Text.RichText : Text.PlainText
             }
 
             // Side by side: the file being copied and the one in the way.
