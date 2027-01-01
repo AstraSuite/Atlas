@@ -194,7 +194,7 @@ StyledRect {
             Layout.fillWidth: true
             Layout.leftMargin: Tokens.spacing.small - navRow.spacing
             Layout.rightMargin: Tokens.spacing.small - navRow.spacing
-            implicitHeight: pathComponents.implicitHeight + Tokens.padding.extraSmall * 2
+            implicitHeight: crumbClip.implicitHeight + Tokens.padding.extraSmall * 2
             z: (root.isEditingPath && root.showSuggestions) ? 500 : 1
 
             radius: Tokens.rounding.full
@@ -204,11 +204,24 @@ StyledRect {
 
             // Path segments, drawn as caelestia-shell's HeaderBar draws them:
             // a ButtonRow of round TextButtons, the current folder filled.
-            ButtonRow {
-                id: pathComponents
+            //
+            // A path too long for the bar slides left inside this clip, so the
+            // current folder and the edit button stay in view.
+            Item {
+                id: crumbClip
 
                 anchors.fill: parent
                 anchors.margins: Tokens.padding.extraSmall
+                implicitHeight: pathComponents.implicitHeight
+                clip: pathComponents.width > width
+
+            ButtonRow {
+                id: pathComponents
+
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                x: parent.width - width
+                width: Math.max(parent.width, implicitWidth)
                 // Hidden by opacity, not visibility: an invisible ButtonRow
                 // measures no height and the pill would collapse.
                 opacity: root.isEditingPath ? 0 : 1
@@ -288,8 +301,11 @@ StyledRect {
                         cursorShape: Qt.IBeamCursor
                         onClicked: root.openAddressEdit()
                     }
+
                 }
             }
+            }
+
             // Editable Address Bar
             RowLayout {
                 anchors.fill: parent
