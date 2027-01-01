@@ -1,9 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
-import "../"
-import "../controls"
-import atlas
 
 StyledRect {
     id: root

@@ -10,10 +10,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQml.Models
-import atlas
-import "../"
-import "../controls"
-import "../effects"
 
 ListView {
     id: root

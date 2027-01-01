@@ -1,5 +1,4 @@
 import QtQuick
-import atlas
 
 // A bar drawn in text, `████████▌░░░░`: `cells` wide, filled to `fraction` in
 // half cells. The filled part is one solid run, since █ glyphs side by side

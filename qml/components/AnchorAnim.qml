@@ -2,7 +2,6 @@
 // Copyright (c) the caelestia-shell contributors; see THIRD_PARTY_NOTICES.md.
 
 import QtQuick
-import atlas
 
 AnchorAnimation {
     enum Type {

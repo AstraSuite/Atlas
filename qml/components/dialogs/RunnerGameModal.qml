@@ -3,8 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
 import QtMultimedia
-import "../"
-import atlas
 
 Item {
     id: root

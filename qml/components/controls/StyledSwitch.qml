@@ -7,8 +7,6 @@
 import QtQuick
 import QtQuick.Shapes
 import QtQuick.Templates as T
-import atlas
-import ".."
 
 T.Switch {
     id: root

@@ -2,9 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import "../"
-import "../controls"
-import atlas
 
 // Atlas's answer to KIO's widget dialogs: file conflicts, skip-on-error,
 // worker message boxes (such as trusting an SFTP host key) and SSL

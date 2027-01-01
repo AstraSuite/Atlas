@@ -1,7 +1,5 @@
 import QtQuick
 import QtQuick.Templates
-import "../"
-import atlas
 
 BusyIndicator {
     id: root

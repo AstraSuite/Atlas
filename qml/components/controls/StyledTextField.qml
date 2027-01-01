@@ -5,8 +5,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Shapes
-import atlas
-import ".."
 
 TextFieldBase {
     id: root

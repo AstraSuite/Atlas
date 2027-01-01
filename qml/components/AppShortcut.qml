@@ -1,5 +1,4 @@
 import QtQuick
-import atlas
 
 // Wraps a global application Shortcut so its sequence comes from the
 // ShortcutManager registry instead of being hard-coded. Behaviour stays in

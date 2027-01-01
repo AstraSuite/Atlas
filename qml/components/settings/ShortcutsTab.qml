@@ -1,9 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../"
-import "../controls"
-import atlas
 
 // Shortcuts management page for the Preferences modal.
 Item {

@@ -1,18 +1,6 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import "components"
-import "components/tabs"
-import "components/navigation"
-import "components/panels"
-import "components/views"
-import "components/statusbar"
-import "components/menus"
-import "components/dialogs"
-import "components/media"
-import "components/viewers"
-import "components/terminal"
-import atlas
 
 Controls.ApplicationWindow {
     id: window

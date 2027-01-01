@@ -1,8 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import "../"
-import "../controls"
-import atlas
 
 ConnectedRect {
     id: root

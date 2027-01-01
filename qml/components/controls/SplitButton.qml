@@ -1,7 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import atlas
-import "../"
 
 Row {
     id: root

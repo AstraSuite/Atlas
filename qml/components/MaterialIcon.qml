@@ -1,5 +1,4 @@
 import QtQuick
-import atlas
 
 // A Material Symbols glyph by name. Under TTY it is drawn from a Nerd Font
 // instead, as KiiteShell draws its symbols, keeping the Material glyph's box

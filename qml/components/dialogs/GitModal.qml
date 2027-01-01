@@ -1,10 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../"
-import "../containers"
-import "../controls"
-import atlas
 
 MouseArea {
     id: root

@@ -1,7 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import "../"
-import atlas
 
 Item {
     id: root

@@ -2,8 +2,6 @@
 // Copyright (c) the caelestia-shell contributors; see THIRD_PARTY_NOTICES.md.
 
 import QtQuick
-import atlas
-import ".."
 
 StyledRect {
     id: root

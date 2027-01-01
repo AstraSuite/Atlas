@@ -3,8 +3,6 @@
 
 import QtQuick
 import QtQuick.Templates
-import atlas
-import ".."
 
 TextField {
     id: root

@@ -1,7 +1,5 @@
 import QtQuick
 import QtQuick.Effects
-import "../"
-import atlas
 
 RectangularShadow {
     property int level

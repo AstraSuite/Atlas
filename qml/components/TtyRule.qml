@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import atlas
 
 // A TTY section header: a rule with its title set into it, `── title ────`.
 RowLayout {

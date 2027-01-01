@@ -2,7 +2,6 @@
 // group's width. `checked` is controlled by the caller.
 
 import QtQuick
-import atlas
 
 ConnectedButton {
     fillWidth: true
