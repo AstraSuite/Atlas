@@ -110,6 +110,7 @@ void FileSystemModel::setFilterText(const QString& text) {
 void FileSystemModel::setSearchQuery(const QString& query) {
     if (m_searchQuery == query)
         return;
+    const bool wasListing = isSearchListing();
     m_searchQuery = query;
     Q_EMIT searchQueryChanged();
     const bool searching = !query.trimmed().isEmpty();
@@ -117,7 +118,20 @@ void FileSystemModel::setSearchQuery(const QString& query) {
         m_isSearching = searching;
         Q_EMIT isSearchingChanged();
     }
-    openListing();
+    // A folder search only filters what is already listed.
+    if (wasListing || isSearchListing())
+        openListing();
+    else
+        rebuild();
+}
+
+void FileSystemModel::setSearchSubfolders(bool on) {
+    if (m_searchSubfolders == on)
+        return;
+    m_searchSubfolders = on;
+    Q_EMIT searchSubfoldersChanged();
+    if (m_isSearching)
+        openListing();
 }
 
 void FileSystemModel::setNameFilters(const QStringList& filters) {
@@ -295,7 +309,7 @@ void FileSystemModel::openListing() {
         startDirectorySize();
         return;
     }
-    if (m_isSearching) {
+    if (isSearchListing()) {
         QUrl url(QStringLiteral("filenamesearch:/"));
         QUrlQuery query;
         query.addQueryItem(QStringLiteral("search"), m_searchQuery.trimmed());
@@ -311,7 +325,7 @@ void FileSystemModel::openListing() {
 }
 
 bool FileSystemModel::isRecentMode() const {
-    return !m_isSearching && paths::isRecent(m_path);
+    return !isSearchListing() && paths::isRecent(m_path);
 }
 
 void FileSystemModel::loadRecent() {
@@ -486,6 +500,8 @@ void FileSystemModel::scheduleRebuild() {
 
 QList<FileSystemEntry*> FileSystemModel::filterAndSort(const QList<FileSystemEntry*>& source) const {
     const QString filter = m_filterText;
+    const QString search = m_searchQuery.trimmed();
+    const bool searchInFolder = m_isSearching && !m_searchSubfolders;
     const bool filtersActive = !m_nameFilters.isEmpty() && !m_nameFilters.contains(QStringLiteral("*"));
     QList<FileSystemEntry*> result;
     result.reserve(source.size());
@@ -493,6 +509,8 @@ QList<FileSystemEntry*> FileSystemModel::filterAndSort(const QList<FileSystemEnt
         if (!m_showHidden && e->isHidden())
             continue;
         if (!filter.isEmpty() && !e->name().contains(filter, Qt::CaseInsensitive))
+            continue;
+        if (searchInFolder && !e->name().contains(search, Qt::CaseInsensitive))
             continue;
         if (filtersActive && !e->isDir()) {
             const QString suffix = e->suffix();
@@ -506,7 +524,7 @@ QList<FileSystemEntry*> FileSystemModel::filterAndSort(const QList<FileSystemEnt
         result.append(e);
     }
     // Recent files keep the most-recent-first order they come in.
-    if (paths::isRecent(m_path) && !m_isSearching)
+    if (paths::isRecent(m_path) && !isSearchListing())
         return result;
 
     const bool caseSensitive = m_caseSensitiveSort;
@@ -617,7 +635,7 @@ void FileSystemModel::startDirectorySize() {
     if (m_sizeCancel)
         m_sizeCancel->store(true);
     m_sizeCancel.reset();
-    const bool local = !m_isSearching && m_listUrl.isLocalFile();
+    const bool local = !isSearchListing() && m_listUrl.isLocalFile();
     if (!local) {
         if (!m_directorySizeFormatted.isEmpty()) {
             m_directorySizeFormatted.clear();

@@ -32,6 +32,8 @@ class FileSystemModel : public QAbstractListModel {
     Q_PROPERTY(QString filterText READ filterText WRITE setFilterText NOTIFY filterTextChanged)
     Q_PROPERTY(QString searchQuery READ searchQuery WRITE setSearchQuery NOTIFY searchQueryChanged)
     Q_PROPERTY(bool isSearching READ isSearching NOTIFY isSearchingChanged)
+    // Off: the search filters the open folder. On: it searches every subfolder too.
+    Q_PROPERTY(bool searchSubfolders READ searchSubfolders WRITE setSearchSubfolders NOTIFY searchSubfoldersChanged)
     Q_PROPERTY(bool isLoading READ isLoading NOTIFY isLoadingChanged)
     Q_PROPERTY(QStringList nameFilters READ nameFilters WRITE setNameFilters NOTIFY nameFiltersChanged)
     Q_PROPERTY(bool showHidden READ showHidden WRITE setShowHidden NOTIFY showHiddenChanged)
@@ -77,6 +79,8 @@ public:
     [[nodiscard]] QString searchQuery() const { return m_searchQuery; }
     void setSearchQuery(const QString& query);
     [[nodiscard]] bool isSearching() const { return m_isSearching; }
+    [[nodiscard]] bool searchSubfolders() const { return m_searchSubfolders; }
+    void setSearchSubfolders(bool on);
     [[nodiscard]] bool isLoading() const { return m_isLoading; }
     [[nodiscard]] QStringList nameFilters() const { return m_nameFilters; }
     void setNameFilters(const QStringList& filters);
@@ -111,6 +115,7 @@ Q_SIGNALS:
     void filterTextChanged();
     void searchQueryChanged();
     void isSearchingChanged();
+    void searchSubfoldersChanged();
     void isLoadingChanged();
     void nameFiltersChanged();
     void showHiddenChanged();
@@ -151,6 +156,9 @@ private:
     QString m_filterText;
     QString m_searchQuery;
     bool m_isSearching = false;
+    bool m_searchSubfolders = false;
+    // True while the listing itself is a subfolder search, not the folder.
+    [[nodiscard]] bool isSearchListing() const { return m_isSearching && m_searchSubfolders; }
     bool m_isLoading = false;
     QStringList m_nameFilters;
     bool m_showHidden = false;
