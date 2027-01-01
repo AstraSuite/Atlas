@@ -96,6 +96,11 @@ void PlacesModel::rebuild() {
         // recentlyused:/ needs Plasma Activities, which Atlas doesn't.
         if (url.scheme() == QLatin1String("recentlyused") || url.scheme() == QLatin1String("remote"))
             continue;
+        // Older Atlas builds bookmarked Recent and the trash folder itself;
+        // both duplicate the rows above, so leave them out (but in the file).
+        if (url.toString().contains(QLatin1String("recent:///"))
+            || (url.isLocalFile() && url.toLocalFile().endsWith(QLatin1String("/.local/share/Trash/files"))))
+            continue;
         if (url.scheme() == QLatin1String("trash"))
             trashRow = static_cast<int>(m_rows.size());
         m_rows.append({ QPersistentModelIndex(idx) });
