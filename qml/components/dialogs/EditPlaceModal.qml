@@ -226,20 +226,17 @@ MouseArea {
                             }
                         }
 
-                        MaterialIcon {
+                        IconButton {
                             visible: iconSearchInput.text.length > 0
-                            text: "close"
-                            fontStyle: Tokens.font.icon.small
-                            color: Colours.palette.m3onSurfaceVariant
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
+                            type: IconButton.Text
+                            isRound: true
+                            icon: "close"
+                            font: Tokens.font.icon.small
+                            onClicked: {
                                     iconSearchInput.text = "";
                                     root.iconSearchQuery = "";
                                     root.updateIcons();
                                 }
-                            }
                         }
                     }
                 }
