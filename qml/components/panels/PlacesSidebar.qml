@@ -288,36 +288,22 @@ StyledRect {
                         font: Tokens.font.body.builders.large.weight(Font.Bold).build()
                     }
 
-                    StyledRect {
+                    IconButton {
+                        id: srvHover
+
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         implicitWidth: 26
                         implicitHeight: 26
-                        radius: Tokens.rounding.full
-                        color: srvHover.containsMouse ? Qt.alpha(Colours.palette.m3onSurface, 0.08) : "transparent"
-
-                        MaterialIcon {
-                            anchors.centerIn: parent
-                            text: "add"
-                            fontStyle: Tokens.font.icon.small
-                            color: srvHover.containsMouse ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
-                            fill: srvHover.containsMouse ? 1 : 0
-
-                            Behavior on color { CAnim {} }
-                            Behavior on fill { Anim { type: Anim.DefaultEffects } }
-                        }
-
-                        MouseArea {
-                            id: srvHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.connectServerRequested()
-                        }
+                        type: IconButton.Text
+                        isRound: true
+                        icon: "add"
+                        font: Tokens.font.icon.small
+                        onClicked: root.connectServerRequested()
 
                         StyledToolTip {
                             text: qsTr("Connect to Server")
-                            visible: srvHover.containsMouse
+                            visible: srvHover.hovered
                         }
                     }
                 }
