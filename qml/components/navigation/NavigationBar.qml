@@ -302,6 +302,42 @@ StyledRect {
                         onClicked: root.openAddressEdit()
                     }
 
+                    // Says the space can be typed in; hidden when the path
+                    // leaves too little room for it.
+                    RowLayout {
+                        id: addressHint
+
+                        readonly property string keys: (ShortcutManager.bindings["nav.address"] || [])[0] || ""
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: Tokens.padding.small
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Tokens.spacing.small
+                        visible: parent.width >= implicitWidth + Tokens.padding.large * 2
+
+                        StyledText {
+                            text: qsTr("Type a path")
+                            color: Colours.palette.m3outline
+                            font: Tokens.font.label.medium
+                        }
+
+                        StyledRect {
+                            visible: addressHint.keys.length > 0
+                            implicitWidth: keyLabel.implicitWidth + Tokens.padding.small * 2
+                            implicitHeight: keyLabel.implicitHeight + Tokens.padding.extraSmall
+                            radius: Tokens.rounding.small
+                            color: Colours.tPalette.m3surfaceContainerHighest
+
+                            StyledText {
+                                id: keyLabel
+
+                                anchors.centerIn: parent
+                                text: addressHint.keys
+                                color: Colours.palette.m3onSurfaceVariant
+                                font: Tokens.font.label.small
+                            }
+                        }
+                    }
                 }
             }
             }
