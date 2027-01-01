@@ -108,6 +108,12 @@ QString fromUrl(const QUrl& url) {
     return url.toString();
 }
 
+QString fromString(const QString& pathOrUrl) {
+    if (pathOrUrl.startsWith(QLatin1String("file:")))
+        return fromUrl(QUrl(pathOrUrl));
+    return pathOrUrl;
+}
+
 QString expandPath(const QString& input, const QString& currentDir) {
     QString p = input.trimmed();
     if (p.isEmpty())

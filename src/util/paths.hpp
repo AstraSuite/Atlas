@@ -32,6 +32,8 @@ bool isRemote(const QString& location);
 // recentlyused:/, anything else is parsed as a URL.
 QUrl toUrl(const QString& location);
 QString fromUrl(const QUrl& url);
+// A path or file:// URL string from QML as a local path; other URLs unchanged.
+QString fromString(const QString& pathOrUrl);
 
 // Expands ~, ~user, $VAR and ${VAR}, resolves relative input against
 // currentDir and cleans the result, keeping a trailing slash. URLs pass

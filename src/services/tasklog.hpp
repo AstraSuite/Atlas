@@ -22,6 +22,8 @@ public:
 
 Q_SIGNALS:
     void changed();
+    // An operation (file job, upload) ended; FileOperations re-emits it.
+    void operationFinished(bool success, const QString& message);
 
 private:
     TaskLog() = default;
