@@ -88,17 +88,29 @@ QEasingCurve AnimCurves::makeBezier(qreal p1x, qreal p1y, qreal p2x, qreal p2y) 
     return curve;
 }
 
+// caelestia's curve lists: six values per cubic segment (c1, c2, end), as
+// caelestia-shell's AnimTokens::buildCurve reads them. Four values are one
+// segment ending at (1, 1).
 QEasingCurve AnimCurves::parseBezierList(const QJsonArray& arr, const QEasingCurve& fallback) {
-    if (arr.size() >= 4) {
-        return makeBezier(arr[0].toDouble(), arr[1].toDouble(), arr[2].toDouble(), arr[3].toDouble());
+    if (arr.size() >= 6 && arr.size() % 6 == 0) {
+        QEasingCurve curve(QEasingCurve::BezierSpline);
+        for (qsizetype i = 0; i + 5 < arr.size(); i += 6)
+            curve.addCubicBezierSegment(QPointF(arr[i].toDouble(), arr[i + 1].toDouble()), QPointF(arr[i + 2].toDouble(), arr[i + 3].toDouble()),
+                QPointF(arr[i + 4].toDouble(), arr[i + 5].toDouble()));
+        return curve;
     }
+    if (arr.size() == 4)
+        return makeBezier(arr[0].toDouble(), arr[1].toDouble(), arr[2].toDouble(), arr[3].toDouble());
     return fallback;
 }
 
 AnimCurves::AnimCurves(QObject* parent)
     : QObject(parent)
     , m_durations(new AnimDurationTokens(this)) {
-    m_emphasized = makeBezier(0.2, 0.0, 0.0, 1.0);
+    // Material's emphasized curve, in two segments, as caelestia-shell has it.
+    m_emphasized = QEasingCurve(QEasingCurve::BezierSpline);
+    m_emphasized.addCubicBezierSegment(QPointF(0.05, 0.0), QPointF(2.0 / 15.0, 0.06), QPointF(1.0 / 6.0, 0.4));
+    m_emphasized.addCubicBezierSegment(QPointF(5.0 / 24.0, 0.82), QPointF(0.25, 1.0), QPointF(1.0, 1.0));
     m_emphasizedAccel = makeBezier(0.3, 0.0, 0.8, 0.15);
     m_emphasizedDecel = makeBezier(0.05, 0.7, 0.1, 1.0);
     m_standard = makeBezier(0.2, 0.0, 0.0, 1.0);
