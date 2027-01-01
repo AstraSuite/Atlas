@@ -254,18 +254,18 @@ MouseArea {
                         Layout.fillHeight: true
                         spacing: Tokens.spacing.large
 
-                    // Pages, as a rail down the left like caelestia's settings.
+                    // Pages, as an M3 expanded navigation rail down the left.
                     PreferencesNav {
-                        Layout.preferredWidth: Math.min(240, modalCard.width * 0.3)
+                        Layout.preferredWidth: Math.min(220, modalCard.width * 0.3)
                         Layout.fillHeight: true
                         currentIndex: root.currentCategory
                         pages: [
-                            { label: qsTr("General"), description: qsTr("Style and startup"), icon: "tune" },
-                            { label: qsTr("View & Sorting"), description: qsTr("Layouts, columns, dates"), icon: "grid_view" },
-                            { label: qsTr("Context Menu"), description: qsTr("What right-click shows"), icon: "menu" },
-                            { label: qsTr("Scripts & Tools"), description: qsTr("Custom actions"), icon: "terminal" },
-                            { label: qsTr("Shortcuts"), description: qsTr("Keyboard bindings"), icon: "keyboard" },
-                            { label: qsTr("Places & Devices"), description: qsTr("Bookmarks and drives"), icon: "bookmarks" }
+                            { label: qsTr("General"), icon: "tune" },
+                            { label: qsTr("View & Sorting"), icon: "grid_view" },
+                            { label: qsTr("Context Menu"), icon: "menu" },
+                            { label: qsTr("Scripts & Tools"), icon: "terminal" },
+                            { label: qsTr("Shortcuts"), icon: "keyboard" },
+                            { label: qsTr("Places & Devices"), icon: "bookmarks" }
                         ]
                         onSelected: index => {
                             root.currentCategory = index;
