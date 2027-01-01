@@ -69,8 +69,9 @@ You may obtain a copy of the License at
 
 `src/vendor/caelestia/` holds C++ copied from caelestia-shell's `plugin/src/Caelestia/`:
 Blobs (`BlobGroup`, `BlobRect`, `BlobInvertedRect`, their material and shaders),
-`LazyGridView`/`LazyListView`/`LazyViewBase`, `AnimatedRepeater`, `ButtonRow` and `FilterModel`.
-Each file is unchanged apart from a header naming its origin. Atlas's file-dialog look is
+`LazyGridView`/`LazyListView`/`LazyViewBase`, `AnimatedRepeater`, `ButtonRow`, `WavyLine`,
+`FilterModel`, and `CUtils`. Each file is unchanged apart from a header naming its origin,
+except `CUtils`, which keeps only the helpers Atlas uses. Atlas's file-dialog look is
 based on caelestia-shell's file picker, and QML adapted from it carries a note saying so.
 Atlas does not need caelestia-shell, caelestia-lib or Quickshell installed.
 
