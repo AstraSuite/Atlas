@@ -1,6 +1,7 @@
 #include "networkmanager.hpp"
 
 #include "models/placesmodel.hpp"
+#include "promptservice.hpp"
 
 #include <KIO/StatJob>
 #include <KProtocolInfo>
@@ -118,6 +119,8 @@ void NetworkManager::connectUrl(QUrl url, const QString& password, bool saveBook
     setError({});
     setConnecting(true);
     auto* job = KIO::stat(statUrl, KIO::StatJob::SourceSide, KIO::StatBasic, KIO::HideProgressInfo);
+    // A first connection may ask to trust the host key: Atlas's prompt.
+    attachPrompts(job);
     connect(job, &KJob::result, this, [this, job, url, saveBookmark] {
         setConnecting(false);
         if (job->error()) {

@@ -1,6 +1,7 @@
 #include "filesystemmodel.hpp"
 
 #include "filesystementry.hpp"
+#include "services/promptservice.hpp"
 #include "util/format.hpp"
 #include "util/paths.hpp"
 #include "util/recent.hpp"
@@ -8,6 +9,7 @@
 #include <KCoreDirLister>
 #include <KIO/DirectorySizeJob>
 #include <KIO/Job>
+#include <KIO/ListJob>
 #include <QCollator>
 #include <QDir>
 #include <QFileSystemWatcher>
@@ -39,11 +41,24 @@ int naturalCompare(const QString& a, const QString& b) {
     return collator.compare(a, b);
 }
 
+// Listing a server for the first time may ask to trust its host key, or
+// warn about a certificate: give each list job Atlas's prompts.
+class PromptingLister : public KCoreDirLister {
+public:
+    using KCoreDirLister::KCoreDirLister;
+
+protected:
+    void jobStarted(KIO::ListJob* job) override {
+        attachPrompts(job);
+        KCoreDirLister::jobStarted(job);
+    }
+};
+
 } // namespace
 
 FileSystemModel::FileSystemModel(QObject* parent)
     : QAbstractListModel(parent)
-    , m_lister(new KCoreDirLister(this)) {
+    , m_lister(new PromptingLister(this)) {
     // Hidden files are filtered here, so toggling them needs no relisting.
     m_lister->setShowHiddenFiles(true);
     m_lister->setDelayedMimeTypes(true);
