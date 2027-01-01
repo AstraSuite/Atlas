@@ -363,7 +363,7 @@ Item {
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: 36
-            radius: Tokens.rounding.small
+            radius: Tokens.rounding.full
             color: Colours.tPalette.m3surfaceContainerHigh
 
             RowLayout {
@@ -702,12 +702,53 @@ Item {
                 width: listView.width
                 implicitHeight: root.rowHeight
 
-                // Selected rows are caelestia's primaryContainer pill.
-                radius: Tokens.rounding.full
-                color: Qt.alpha(folderDropArea.containsDrag ? Colours.palette.m3tertiaryContainer : Colours.palette.m3primaryContainer, isSelected || folderDropArea.containsDrag ? 1 : 0)
+                // Rows are a connected list of tiles, as in caelestia's
+                // Nexus: small inner corners, large ones at the list's ends,
+                // and a selected row rounds out in primaryContainer.
+                readonly property bool highlighted: isSelected || folderDropArea.containsDrag
+                readonly property real cornerRadius: highlighted ? Tokens.rounding.large : Tokens.rounding.extraSmall
+                readonly property real topRadius: index === 0 ? Tokens.rounding.large : cornerRadius
+                readonly property real bottomRadius: index === listView.count - 1 ? Tokens.rounding.large : cornerRadius
 
-                Behavior on color {
-                    CAnim {}
+                radius: 0
+                color: "transparent"
+
+                StyledRect {
+                    id: tile
+
+                    anchors.fill: parent
+                    anchors.topMargin: 1
+                    anchors.bottomMargin: 1
+                    z: -1
+                    color: folderDropArea.containsDrag ? Colours.palette.m3tertiaryContainer : rowItem.isSelected ? Colours.palette.m3primaryContainer : Colours.tPalette.m3surfaceContainer
+                    topLeftRadius: rowItem.topRadius
+                    topRightRadius: rowItem.topRadius
+                    bottomLeftRadius: rowItem.bottomRadius
+                    bottomRightRadius: rowItem.bottomRadius
+
+                    Behavior on color {
+                        CAnim {}
+                    }
+                    Behavior on topLeftRadius {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+                    Behavior on topRightRadius {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+                    Behavior on bottomLeftRadius {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+                    Behavior on bottomRightRadius {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
                 }
 
                 // Cut and dragged files are ghosted; hidden ones fade their
@@ -790,7 +831,10 @@ Item {
                 StateLayer {
                     id: rowHover
                     anchors.fill: parent
-                    radius: rowItem.radius
+                    topLeftRadius: tile.topLeftRadius
+                    topRightRadius: tile.topRightRadius
+                    bottomLeftRadius: tile.bottomLeftRadius
+                    bottomRightRadius: tile.bottomRightRadius
                     color: rowItem.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
                     stateOpacity: Colours.tty ? 0 : (containsMouse ? 0.08 : 0)
                     hoverEnabled: true
