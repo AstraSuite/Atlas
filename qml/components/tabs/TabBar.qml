@@ -28,7 +28,7 @@ StyledRect {
         anchors.fill: parent
         anchors.leftMargin: 8
         anchors.rightMargin: 8
-        anchors.topMargin: 4
+        anchors.topMargin: Colours.tty ? 4 : Tokens.padding.extraSmall
         anchors.bottomMargin: 0
         contentWidth: tabsRow.implicitWidth + 40
         contentHeight: height
@@ -40,7 +40,7 @@ StyledRect {
             id: tabsRow
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            spacing: -6
+            spacing: Colours.tty ? -6 : Tokens.spacing.extraSmall
 
             Repeater {
                 id: tabRepeater
@@ -63,55 +63,6 @@ StyledRect {
                     anchors.bottom: parent ? parent.bottom : undefined
                     z: tabDragArea.pressed ? 50 : (selected ? 10 : 1)
 
-                    // Active Tab Google Chrome Continuous Shape with Antialiased Fillets
-                    Canvas {
-                        id: activeTabShape
-                        anchors.fill: parent
-                        visible: tabItem.selected && !Colours.tty
-                        antialiasing: true
-                        smooth: true
-
-                        Connections {
-                            target: Colours.palette
-                            function onPaletteChanged() { activeTabShape.requestPaint(); }
-                        }
-
-                        onPaint: {
-                            var ctx = getContext("2d");
-                            ctx.clearRect(0, 0, width, height);
-
-                            var r = 10;
-                            var w = width;
-                            var h = height;
-
-                            ctx.fillStyle = Colours.tPalette.m3surfaceContainer;
-                            ctx.beginPath();
-
-                            // Bottom-left concave swoop
-                            ctx.moveTo(0, h);
-                            ctx.quadraticCurveTo(r, h, r, h - r);
-
-                            // Left vertical edge to top-left rounded corner
-                            ctx.lineTo(r, r);
-                            ctx.quadraticCurveTo(r, 0, r + 8, 0);
-
-                            // Top edge to top-right rounded corner
-                            ctx.lineTo(w - r - 8, 0);
-                            ctx.quadraticCurveTo(w - r, 0, w - r, r);
-
-                            // Right vertical edge to bottom-right concave swoop
-                            ctx.lineTo(w - r, h - r);
-                            ctx.quadraticCurveTo(w - r, h, w, h);
-
-                            // Base line
-                            ctx.lineTo(0, h);
-                            ctx.closePath();
-                            ctx.fill();
-                        }
-
-                        onWidthChanged: requestPaint()
-                        onHeightChanged: requestPaint()
-                    }
 
                     // TTY's active tab: a square cell underlined in the accent
                     Rectangle {
@@ -130,18 +81,23 @@ StyledRect {
                         }
                     }
 
-                    // Inactive Tab Background
+                    // caelestia's selection pill, as the sidebar's places use:
+                    // it sits on the window frame the way kiite's title chip
+                    // sits on its titlebar.
                     StyledRect {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        anchors.bottomMargin: 4
-                        visible: !tabItem.selected && (tabDragArea.containsMouse || tabDropArea.containsDrag)
-                        radius: Tokens.rounding.small
-                        color: tabDropArea.containsDrag ? Colours.palette.m3primaryContainer : Colours.tPalette.m3surfaceContainerHigh
-
-                        Behavior on color {
-                            CAnim {}
+                        anchors.topMargin: Tokens.padding.extraSmall
+                        anchors.bottomMargin: Tokens.padding.extraSmall
+                        visible: !Colours.tty
+                        radius: Tokens.rounding.full
+                        color: {
+                            if (tabDropArea.containsDrag)
+                                return Colours.palette.m3primaryContainer;
+                            if (tabItem.selected)
+                                return Colours.palette.m3secondaryContainer;
+                            if (tabDragArea.containsMouse)
+                                return Colours.tPalette.m3surfaceContainerHigh;
+                            return Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0);
                         }
                     }
 
@@ -189,7 +145,7 @@ StyledRect {
                                 return;
                             }
                             if (dragging) {
-                                let totalItemW = tabItem.width - 6;
+                                let totalItemW = tabItem.width + tabsRow.spacing;
                                 let shift = tabItem.x - startX;
                                 let deltaIdx = Math.round(shift / totalItemW);
                                 let newIdx = Math.max(0, Math.min(TabManager.count - 1, tabItem.index + deltaIdx));
@@ -253,9 +209,8 @@ StyledRect {
                     RowLayout {
                         id: tabContent
                         anchors.fill: parent
-                        anchors.leftMargin: 18
-                        anchors.rightMargin: 14
-                        anchors.bottomMargin: 2
+                        anchors.leftMargin: Colours.tty ? 18 : Tokens.padding.large
+                        anchors.rightMargin: Colours.tty ? 14 : Tokens.padding.small
                         spacing: 6
                         z: 10
 
@@ -267,8 +222,9 @@ StyledRect {
 
                             MaterialIcon {
                                 text: "folder"
+                                fill: tabItem.selected && (!tabItem.isSplit || tabItem.activePane === 0) ? 1 : 0
                                 color: tabItem.selected
-                                    ? (tabItem.isSplit && tabItem.activePane === 1 ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3primary)
+                                    ? (tabItem.isSplit && tabItem.activePane === 1 ? Colours.palette.m3onSurfaceVariant : (Colours.tty ? Colours.palette.m3primary : Colours.palette.m3onSecondaryContainer))
                                     : Colours.palette.m3onSurfaceVariant
                                 fontStyle: Tokens.font.icon.small
                             }
@@ -277,7 +233,7 @@ StyledRect {
                                 Layout.fillWidth: true
                                 text: tabItem.title
                                 color: tabItem.selected
-                                    ? (tabItem.isSplit && tabItem.activePane === 1 ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3onSurface)
+                                    ? (tabItem.isSplit && tabItem.activePane === 1 ? Colours.palette.m3onSurfaceVariant : (Colours.tty ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer))
                                     : Colours.palette.m3onSurfaceVariant
                                 font: tabItem.selected && (!tabItem.isSplit || tabItem.activePane === 0)
                                     ? Tokens.font.body.builders.small.weight(Font.DemiBold).build()
@@ -295,7 +251,7 @@ StyledRect {
                                 StyledRect {
                                     anchors.fill: parent
                                     radius: Tokens.rounding.full
-                                    color: closeHover1.containsMouse ? (tabItem.selected ? Colours.tPalette.m3surfaceContainerHigh : Colours.tPalette.m3surfaceContainerHighest) : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
+                                    color: closeHover1.containsMouse ? (tabItem.selected ? Qt.alpha(Colours.palette.m3onSecondaryContainer, 0.12) : Colours.tPalette.m3surfaceContainerHighest) : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
 
                                     MaterialIcon {
                                         anchors.centerIn: parent
@@ -346,8 +302,9 @@ StyledRect {
 
                             MaterialIcon {
                                 text: "folder"
+                                fill: tabItem.selected && tabItem.activePane === 1 ? 1 : 0
                                 color: tabItem.selected
-                                    ? (tabItem.activePane === 1 ? Colours.palette.m3tertiary : Colours.palette.m3onSurfaceVariant)
+                                    ? (tabItem.activePane === 1 ? (Colours.tty ? Colours.palette.m3tertiary : Colours.palette.m3onSecondaryContainer) : Colours.palette.m3onSurfaceVariant)
                                     : Colours.palette.m3onSurfaceVariant
                                 fontStyle: Tokens.font.icon.small
                             }
@@ -356,7 +313,7 @@ StyledRect {
                                 Layout.fillWidth: true
                                 text: tabItem.splitTitle
                                 color: tabItem.selected
-                                    ? (tabItem.activePane === 1 ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant)
+                                    ? (tabItem.activePane === 1 ? (Colours.tty ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer) : Colours.palette.m3onSurfaceVariant)
                                     : Colours.palette.m3onSurfaceVariant
                                 font: tabItem.selected && tabItem.activePane === 1
                                     ? Tokens.font.body.builders.small.weight(Font.DemiBold).build()
@@ -373,7 +330,7 @@ StyledRect {
                                 StyledRect {
                                     anchors.fill: parent
                                     radius: Tokens.rounding.full
-                                    color: closeHover2.containsMouse ? (tabItem.selected ? Colours.tPalette.m3surfaceContainerHigh : Colours.tPalette.m3surfaceContainerHighest) : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
+                                    color: closeHover2.containsMouse ? (tabItem.selected ? Qt.alpha(Colours.palette.m3onSecondaryContainer, 0.12) : Colours.tPalette.m3surfaceContainerHighest) : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
 
                                     MaterialIcon {
                                         anchors.centerIn: parent
