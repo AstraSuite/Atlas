@@ -17,10 +17,10 @@ BusyIndicator {
         Completing
     }
 
-    property real implicitSize: (Tokens.font.body.medium.pointSize || 12) * 3
-    property real strokeWidth: Tokens.padding.extraSmall || 3
+    property real implicitSize: Tokens.font.body.medium.pointSize * 3
+    property real strokeWidth: Tokens.padding.extraSmall
     property color fgColour: Colours.palette.m3primary
-    property color bgColour: Qt.alpha(Colours.palette.m3secondaryContainer, 0.45)
+    property color bgColour: Colours.palette.m3secondaryContainer
     property alias color: root.fgColour
     property alias size: root.implicitSize
 
@@ -66,7 +66,7 @@ BusyIndicator {
         Anim {
             type: Anim.DefaultEffects
             properties: "opacity,internalStrokeWidth"
-            duration: manager.completeEndDuration
+            duration: manager.completeEndDuration * Tokens.anim.durations.scale
         }
     }
 
@@ -93,7 +93,7 @@ BusyIndicator {
         property: "progress"
         from: 0
         to: 1
-        duration: manager.duration
+        duration: manager.duration * Tokens.anim.durations.scale
     }
 
     NumberAnimation {
@@ -102,7 +102,7 @@ BusyIndicator {
         property: "completeEndProgress"
         from: 0
         to: 1
-        duration: manager.completeEndDuration
+        duration: manager.completeEndDuration * Tokens.anim.durations.scale
         onFinished: {
             if (root.animState === CircularIndicator.Completing)
                 root.animState = CircularIndicator.Stopped;
