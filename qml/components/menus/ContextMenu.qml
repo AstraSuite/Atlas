@@ -476,10 +476,26 @@ MouseArea {
                     fontStyle: Tokens.font.icon.small
                 }
 
-                CachingIconImage {
+                // Sizes theme icons to the Material icons' box so labels line up;
+                // hidden items take no room in the row.
+                MaterialIcon {
+                    id: iconMeasure
+
+                    visible: false
+                    text: "folder"
+                    fontStyle: Tokens.font.icon.small
+                }
+
+                Item {
                     visible: modelData.themeIcon === true
-                    implicitSize: 18
-                    source: visible ? FileUtils.iconForName(modelData.icon, "application-x-executable") : ""
+                    implicitWidth: iconMeasure.implicitWidth
+                    implicitHeight: iconMeasure.implicitHeight
+
+                    CachingIconImage {
+                        anchors.centerIn: parent
+                        implicitSize: Math.round(iconMeasure.implicitHeight * 0.85)
+                        source: parent.visible ? FileUtils.iconForName(modelData.icon, "application-x-executable") : ""
+                    }
                 }
 
                 StyledText {
