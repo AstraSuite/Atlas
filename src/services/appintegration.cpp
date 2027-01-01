@@ -1,5 +1,6 @@
 #include "appintegration.hpp"
 
+#include "util/execline.hpp"
 #include "geometrydata.hpp"
 #include "mimeservice.hpp"
 #include "theme/papiruswatcher.hpp"
@@ -281,21 +282,21 @@ void AppIntegration::executeCustomAction(const QString& actionId, const QString&
         return;
     const QString primary = selected.isEmpty() ? currentDir : selected.first();
     const QString dirPath = selected.size() == 1 && QFileInfo(selected.first()).isDir() ? selected.first() : currentDir;
-    QStringList quotedPaths;
-    QStringList quotedUrls;
-    for (const QString& p : selected.isEmpty() ? QStringList { currentDir } : selected) {
-        quotedPaths.append(process::shellQuote(p));
-        quotedUrls.append(process::shellQuote(fileUrl(p)));
-    }
-    QString cmd = it->exec;
-    cmd.replace(QStringLiteral("%f"), process::shellQuote(primary));
-    cmd.replace(QStringLiteral("%F"), quotedPaths.join(QLatin1Char(' ')));
-    cmd.replace(QStringLiteral("%u"), process::shellQuote(fileUrl(primary)));
-    cmd.replace(QStringLiteral("%U"), quotedUrls.join(QLatin1Char(' ')));
-    cmd.replace(QStringLiteral("%d"), process::shellQuote(dirPath)).replace(QStringLiteral("%D"), process::shellQuote(dirPath));
-    cmd.replace(QStringLiteral("%n"), process::shellQuote(paths::fileName(primary)));
-    for (const char* code : { "%i", "%c", "%k", "%m" })
-        cmd.remove(QLatin1String(code));
+    const QStringList all = selected.isEmpty() ? QStringList { currentDir } : selected;
+    QStringList urls;
+    for (const QString& p : all)
+        urls.append(fileUrl(p));
+    // One pass over the line, so codes inside file names stay names.
+    const QString cmd = execline::expand(it->exec,
+        {
+            { QLatin1Char('f'), { primary } },
+            { QLatin1Char('F'), all },
+            { QLatin1Char('u'), { fileUrl(primary) } },
+            { QLatin1Char('U'), urls },
+            { QLatin1Char('d'), { dirPath } },
+            { QLatin1Char('D'), { dirPath } },
+            { QLatin1Char('n'), { paths::fileName(primary) } },
+        });
     const QString joined = selected.join(QLatin1Char('\n'));
     process::spawn(QStringLiteral("/bin/sh"), { QStringLiteral("-c"), cmd }, dirPath,
         {
@@ -407,11 +408,13 @@ void AppIntegration::openWithDefault(const QString& filePath) const {
 }
 
 void AppIntegration::openWithApp(const QString& execLine, const QString& filePath) const {
-    QString cmd = execLine;
-    cmd.replace(QStringLiteral("%f"), process::shellQuote(filePath)).replace(QStringLiteral("%F"), process::shellQuote(filePath));
-    cmd.replace(QStringLiteral("%u"), process::shellQuote(fileUrl(filePath))).replace(QStringLiteral("%U"), process::shellQuote(fileUrl(filePath)));
-    for (const char* code : { "%i", "%c", "%k", "%m" })
-        cmd.remove(QLatin1String(code));
+    const QString cmd = execline::expand(execLine,
+        {
+            { QLatin1Char('f'), { filePath } },
+            { QLatin1Char('F'), { filePath } },
+            { QLatin1Char('u'), { fileUrl(filePath) } },
+            { QLatin1Char('U'), { fileUrl(filePath) } },
+        });
     process::spawn(QStringLiteral("/bin/sh"), { QStringLiteral("-c"), cmd });
 }
 
