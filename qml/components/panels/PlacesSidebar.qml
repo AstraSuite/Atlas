@@ -51,25 +51,6 @@ StyledRect {
                 color: Colours.palette.m3onSurface
                 font: Tokens.font.body.builders.large.weight(Font.Bold).build()
             }
-
-            IconButton {
-                id: cfgHover
-
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: 26
-                implicitHeight: 26
-                type: IconButton.Text
-                isRound: true
-                icon: "tune"
-                font: Tokens.font.icon.small
-                onClicked: root.managePlacesRequested()
-
-                StyledToolTip {
-                    text: qsTr("Configure Places")
-                    visible: cfgHover.hovered
-                }
-            }
         }
 
         // Scrollable Places & Devices List with vertical edge fade
