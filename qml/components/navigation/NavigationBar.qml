@@ -414,81 +414,57 @@ StyledRect {
                 }
 
                 // Clear Button
-                Item {
+                IconButton {
+                    id: clearPathHover
+
                     implicitWidth: 22
                     implicitHeight: 22
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: "backspace"
-                        color: Colours.palette.m3onSurfaceVariant
-                        fontStyle: Tokens.font.icon.small
-                    }
-
-                    MouseArea {
-                        id: clearPathHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            pathInput.text = "";
-                            root.updateSuggestions();
-                        }
+                    type: IconButton.Text
+                    isRound: true
+                    icon: "backspace"
+                    font: Tokens.font.icon.small
+                    onClicked: {
+                        pathInput.text = "";
+                        root.updateSuggestions();
                     }
 
                     StyledToolTip {
                         text: qsTr("Clear")
-                        visible: clearPathHover.containsMouse
+                        visible: clearPathHover.hovered
                     }
                 }
 
                 // Dropdown Chevron
-                Item {
+                IconButton {
                     implicitWidth: 22
                     implicitHeight: 22
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: root.showSuggestions ? "expand_less" : "expand_more"
-                        color: Colours.palette.m3onSurfaceVariant
-                        fontStyle: Tokens.font.icon.small
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.showSuggestions = !root.showSuggestions;
-                            if (root.showSuggestions) root.updateSuggestions();
-                        }
+                    type: IconButton.Text
+                    isRound: true
+                    icon: root.showSuggestions ? "expand_less" : "expand_more"
+                    font: Tokens.font.icon.small
+                    onClicked: {
+                        root.showSuggestions = !root.showSuggestions;
+                        if (root.showSuggestions) root.updateSuggestions();
                     }
                 }
 
                 // Accept Button
-                Item {
+                IconButton {
+                    id: acceptPathHover
+
                     implicitWidth: 22
                     implicitHeight: 22
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: "check"
-                        color: Colours.palette.m3onSurfaceVariant
-                        fontStyle: Tokens.font.icon.small
-                    }
-
-                    MouseArea {
-                        id: acceptPathHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.commitPath();
-                        }
+                    type: IconButton.Text
+                    isRound: true
+                    icon: "check"
+                    font: Tokens.font.icon.small
+                    onClicked: {
+                        root.commitPath();
                     }
 
                     StyledToolTip {
                         text: qsTr("Go to location")
-                        visible: acceptPathHover.containsMouse
+                        visible: acceptPathHover.hovered
                     }
                 }
             }
