@@ -69,6 +69,9 @@ public:
     // archive into a new folder named after it when entries is empty.
     // Existing files are never overwritten: clashes get " (1)" and so on.
     Q_INVOKABLE void extract(const QStringList& entries, const QString& destDir);
+    // Extracts one file to a scratch folder that lasts as long as Atlas,
+    // for opening it in its app; entryReady() gives its path.
+    Q_INVOKABLE void openEntry(const QString& entryPath);
 
     [[nodiscard]] int rowCount(const QModelIndex& parent = {}) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
@@ -85,6 +88,7 @@ Q_SIGNALS:
     // Where the entries went, and how many there were.
     void extracted(const QString& destination, int count);
     void extractFailed(const QString& error);
+    void entryReady(const QString& localPath);
 
 private:
     void load();

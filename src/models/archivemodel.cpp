@@ -300,6 +300,31 @@ void ArchiveModel::extract(const QStringList& entries, const QString& destDir) {
     watcher->setFuture(QtConcurrent::run(extractEntries, m_path, entries, destDir));
 }
 
+void ArchiveModel::openEntry(const QString& entryPath) {
+    // One folder per run, removed when Atlas quits.
+    static QTemporaryDir scratch(QDir::temp().filePath(QStringLiteral("atlas-archive-XXXXXX")));
+    if (!scratch.isValid() || m_path.isEmpty())
+        return;
+    // A folder per open, so two files of the same name don't collide.
+    QTemporaryDir perOpen(scratch.filePath(QStringLiteral("XXXXXX")));
+    if (!perOpen.isValid())
+        return;
+    // The scratch folder above cleans it up.
+    perOpen.setAutoRemove(false);
+    const QString dest = perOpen.path();
+    auto* watcher = new QFutureWatcher<ExtractResult>(this);
+    const QString name = entryPath.section(QLatin1Char('/'), -1);
+    connect(watcher, &QFutureWatcher<ExtractResult>::finished, this, [this, watcher, dest, name] {
+        watcher->deleteLater();
+        const ExtractResult result = watcher->result();
+        if (result.error.isEmpty())
+            Q_EMIT entryReady(QDir(dest).filePath(name));
+        else
+            Q_EMIT extractFailed(result.error);
+    });
+    watcher->setFuture(QtConcurrent::run(extractEntries, m_path, QStringList { entryPath }, dest));
+}
+
 int ArchiveModel::rowCount(const QModelIndex& parent) const {
     return parent.isValid() ? 0 : count();
 }
