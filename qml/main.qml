@@ -392,6 +392,14 @@ ApplicationWindow {
                         return "";
                     }
                     selectedSizeFormatted: contextMenu.targetItem ? (contextMenu.targetItem.isDir ? "" : contextMenu.targetItem.formattedSize) : ""
+                    selectedEntry: {
+                        const m = splitContainer.activeModel;
+                        if (splitContainer.selectedPaths.length === 1 && m) {
+                            const idx = m.indexOfPath(splitContainer.selectedPaths[0]);
+                            return idx >= 0 ? m.get(idx) : null;
+                        }
+                        return splitContainer.selectedPaths.length === 0 ? contextMenu.targetItem : null;
+                    }
                     onZoomChanged: level => window.zoomLevel = level
                     onGitRequested: {
                         gitModal.expanded = true;
