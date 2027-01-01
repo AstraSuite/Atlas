@@ -202,6 +202,10 @@ StyledRect {
             border.color: root.isEditingPath || root.isDeepSearching ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3primary, 0)
             border.width: root.isEditingPath || root.isDeepSearching ? 1.5 : 0
 
+            Behavior on border.color {
+                CAnim {}
+            }
+
             // Path segments, drawn as caelestia-shell's HeaderBar draws them:
             // a ButtonRow of round TextButtons, the current folder filled.
             //
@@ -227,6 +231,12 @@ StyledRect {
                 // measures no height and the pill would collapse.
                 opacity: root.isEditingPath || root.isDeepSearching ? 0 : 1
                 enabled: !root.isEditingPath && !root.isDeepSearching
+
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
 
                 spacing: Tokens.spacing.extraSmall
 
@@ -379,8 +389,25 @@ StyledRect {
                 anchors.fill: parent
                 anchors.leftMargin: Tokens.padding.medium
                 anchors.rightMargin: Tokens.padding.extraSmall + barButtons.width + Tokens.spacing.small
-                visible: root.isDeepSearching
+                // Fades and slides in over the breadcrumbs.
+                opacity: root.isDeepSearching ? 1 : 0
+                visible: opacity > 0
+                transform: Translate {
+                    x: root.isDeepSearching ? 0 : Tokens.padding.large
+
+                    Behavior on x {
+                        Anim {
+                            type: Anim.DefaultSpatial
+                        }
+                    }
+                }
                 spacing: Tokens.spacing.small
+
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
 
                 MaterialIcon {
                     text: "search"
@@ -441,8 +468,25 @@ StyledRect {
                 anchors.fill: parent
                 anchors.leftMargin: Tokens.padding.medium
                 anchors.rightMargin: Tokens.padding.extraSmall + barButtons.width + Tokens.spacing.small
-                visible: root.isEditingPath
+                // Fades and slides in over the breadcrumbs.
+                opacity: root.isEditingPath ? 1 : 0
+                visible: opacity > 0
+                transform: Translate {
+                    x: root.isEditingPath ? 0 : Tokens.padding.large
+
+                    Behavior on x {
+                        Anim {
+                            type: Anim.DefaultSpatial
+                        }
+                    }
+                }
                 spacing: Tokens.spacing.small
+
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
 
                 MaterialIcon {
                     text: "folder"
