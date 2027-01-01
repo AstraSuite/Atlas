@@ -144,30 +144,21 @@ Item {
                                             elide: Text.ElideRight
                                         }
 
-                                        StyledRect {
+                                        IconButton {
+                                            id: cancelHover
+
                                             implicitWidth: 26
                                             implicitHeight: 26
-                                            radius: Tokens.rounding.full
-                                            color: cancelHover.containsMouse ? Colours.palette.m3errorContainer : "transparent"
-
-                                            MaterialIcon {
-                                                anchors.centerIn: parent
-                                                text: "cancel"
-                                                color: cancelHover.containsMouse ? Colours.palette.m3onErrorContainer : Colours.palette.m3error
-                                                fontStyle: Tokens.font.icon.small
-                                            }
-
-                                            MouseArea {
-                                                id: cancelHover
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: {
-                                                    if (CatboxUploader.isUploading) {
-                                                        CatboxUploader.cancelUpload();
-                                                    }
-                                                    FileOperations.cancelOperation();
+                                            type: IconButton.Text
+                                            isRound: true
+                                            icon: "cancel"
+                                            font: Tokens.font.icon.small
+                                            inactiveOnColour: Colours.palette.m3error
+                                            onClicked: {
+                                                if (CatboxUploader.isUploading) {
+                                                    CatboxUploader.cancelUpload();
                                                 }
+                                                FileOperations.cancelOperation();
                                             }
                                         }
                                     }
