@@ -198,6 +198,8 @@ ApplicationWindow {
 
                     Layout.fillWidth: true
                     spacing: 0
+                    // Above the file view while the path suggestions hang over it.
+                    z: navBar.isEditingPath && navBar.showSuggestions ? 1 : 0
 
                     NavigationBar {
                         id: navBar
