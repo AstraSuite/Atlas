@@ -23,7 +23,7 @@ struct Action {
 // Order defines the grouping order in the settings UI.
 const QList<Action>& actions() {
     static const QList<Action> list = {
-    { QStringLiteral("app.preferences"), QStringLiteral("Open Preferences"), QStringLiteral("Open the settings dialog"), QStringLiteral("Application"), QStringLiteral("settings"), { QStringLiteral("Ctrl+), QStringLiteral("), QStringLiteral("Ctrl+.") } },
+    { QStringLiteral("app.preferences"), QStringLiteral("Open Preferences"), QStringLiteral("Open the settings dialog"), QStringLiteral("Application"), QStringLiteral("settings"), { QStringLiteral("Ctrl+,"), QStringLiteral("Ctrl+.") } },
     { QStringLiteral("app.fullscreen"), QStringLiteral("Toggle Full Screen"), QStringLiteral("Switch between full screen and windowed mode"), QStringLiteral("Application"), QStringLiteral("fullscreen"), { QStringLiteral("F11"), QStringLiteral("Shift+F11") } },
     { QStringLiteral("nav.back"), QStringLiteral("Go Back"), QStringLiteral("Navigate to the previously visited folder"), QStringLiteral("Navigation"), QStringLiteral("arrow_back"), { QStringLiteral("Alt+Left") } },
     { QStringLiteral("nav.forward"), QStringLiteral("Go Forward"), QStringLiteral("Navigate to the next visited folder"), QStringLiteral("Navigation"), QStringLiteral("arrow_forward"), { QStringLiteral("Alt+Right") } },
