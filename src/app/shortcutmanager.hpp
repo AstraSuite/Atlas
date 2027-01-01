@@ -23,12 +23,17 @@ class ShortcutManager : public QObject {
     Q_PROPERTY(QVariantMap bindings READ bindings NOTIFY shortcutsChanged)
     Q_PROPERTY(QVariantList shortcuts READ shortcuts NOTIFY shortcutsChanged)
     Q_PROPERTY(bool recording READ recording WRITE setRecording NOTIFY recordingChanged)
+    // Set while something that needs every key, such as the embedded
+    // terminal, has focus: app shortcuts stand aside for it.
+    Q_PROPERTY(bool suspended READ suspended WRITE setSuspended NOTIFY suspendedChanged)
 
 public:
     [[nodiscard]] QVariantMap bindings() const;
     [[nodiscard]] QVariantList shortcuts() const;
     [[nodiscard]] bool recording() const { return m_recording; }
     void setRecording(bool recording);
+    [[nodiscard]] bool suspended() const { return m_suspended; }
+    void setSuspended(bool suspended);
 
     Q_INVOKABLE QStringList sequencesFor(const QString& id) const;
     Q_INVOKABLE bool hasOverride(const QString& id) const;
@@ -46,6 +51,7 @@ public:
 Q_SIGNALS:
     void shortcutsChanged();
     void recordingChanged();
+    void suspendedChanged();
 
 private:
     ShortcutManager();
@@ -55,6 +61,7 @@ private:
 
     QMap<QString, QStringList> m_overrides;
     bool m_recording = false;
+    bool m_suspended = false;
 };
 
 } // namespace atlas
