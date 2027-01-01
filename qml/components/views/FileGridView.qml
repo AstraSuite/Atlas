@@ -429,6 +429,14 @@ Item {
                 width: view.cellWidth
                 implicitHeight: view.cellHeight
 
+                opacity: LazyGridView.adding || LazyGridView.removing ? 0 : 1
+
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
+
                 readonly property bool isSelected: root.isSelected(modelData.path)
                 // Reactive Cut state: updates instantly on clipboard change
                 readonly property bool isCut: FileOperations.isCutOperation && FileOperations.clipboardFiles.indexOf(modelData.path) !== -1
@@ -474,21 +482,31 @@ Item {
                 }
 
                 // Uniform Card Highlight Size
+                // caelestia-shell's FileEntry: the selection is a
+                // primaryContainer card that grows out to the cell's edges.
                 StyledRect {
+                    id: selectionCard
+                    anchors.fill: parent
+                    anchors.margins: delegateContainer.isSelected || folderDropArea.containsDrag ? 0 : Tokens.padding.medium
+                    radius: Tokens.rounding.largeIncreased
+                    color: Qt.alpha(folderDropArea.containsDrag ? Colours.palette.m3tertiaryContainer : Colours.palette.m3primaryContainer, delegateContainer.isSelected || folderDropArea.containsDrag ? 1 : 0)
+
+                    Behavior on anchors.margins {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+                }
+
+                Item {
                     id: itemCard
-                    anchors.centerIn: parent
-                    width: parent.width - 8
-                    height: parent.height - 8
+                    anchors.fill: parent
 
-                    radius: Tokens.rounding.large
-                    color: folderDropArea.containsDrag
-                        ? Colours.palette.m3primaryContainer
-                        : (delegateContainer.isSelected ? Colours.palette.m3secondaryContainer : (itemHover.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)))
+                    readonly property real radius: Tokens.rounding.largeIncreased
 
-                    clip: true
-
-                    // Cut & Hidden & Dragging Files Indication: Darkened / Ghosted Opacity
-                    opacity: delegateContainer.isDragged ? 0.35 : (delegateContainer.isCut ? 0.38 : (delegateContainer.isHidden && !AppController.opaqueHidden ? 0.58 : 1.0))
+                    // Cut and dragged files are ghosted; hidden ones fade
+                    // their icon only, as caelestia does.
+                    opacity: delegateContainer.isDragged ? 0.35 : (delegateContainer.isCut ? 0.38 : 1.0)
 
                     Behavior on opacity {
                         Anim {
@@ -496,26 +514,12 @@ Item {
                         }
                     }
 
-                    // Pop in animation on folder entry / reload and grow animation when hovered during drag
+                    // Grow when a drag hovers a folder.
                     scale: folderDropArea.containsDrag ? 1.08 : 1.0
-                    Component.onCompleted: popInAnim.start()
 
                     Behavior on scale {
-                        enabled: !popInAnim.running && !modifiedBounceAnim.running
+                        enabled: !modifiedBounceAnim.running
                         Anim { type: Anim.FastEffects }
-                    }
-
-                    ParallelAnimation {
-                        id: popInAnim
-                        NumberAnimation {
-                            target: itemCard
-                            property: "scale"
-                            from: 0.6
-                            to: 1.0
-                            duration: 250
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 1.3
-                        }
                     }
 
                     Connections {
@@ -547,9 +551,14 @@ Item {
                     }
 
 
-                    MouseArea {
+                    // caelestia's StateLayer is the file's hover, ripple and
+                    // click area.
+                    StateLayer {
                         id: itemHover
                         anchors.fill: parent
+                        radius: itemCard.radius
+                        color: delegateContainer.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                        stateOpacity: Colours.tty ? 0 : (containsMouse ? 0.08 : 0)
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.ExtraButton1 | Qt.ExtraButton2
 
@@ -675,6 +684,7 @@ Item {
                             id: icon
                             anchors.fill: parent
                             implicitSize: root.zoomSize
+                            opacity: delegateContainer.isHidden && !AppController.opaqueHidden ? 0.5 : 1
 
                             source: {
                                 const file = delegateContainer.modelData;
@@ -749,7 +759,7 @@ Item {
                         }
 
                         text: fullName
-                        color: delegateContainer.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                        color: delegateContainer.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
                         font: Tokens.font.body.small
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignTop
@@ -765,7 +775,8 @@ Item {
                 }
             }
 
-        }    }
+        }
+    }
 
     // Background Mouse Area for Deselection, Context Menu on empty space, and Rubber Band Selection
     MouseArea {
