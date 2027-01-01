@@ -619,7 +619,7 @@ MouseArea {
                                                 IconButton {
                                                     type: ButtonBase.Text
                                                     icon: "restart_alt"
-                                                    fontStyle: Tokens.font.icon.small
+                                                    font: Tokens.font.icon.small
                                                     opacity: Math.abs(AppController.scrollSpeed - 1.0) >= 0.05 ? 1 : 0
                                                     enabled: opacity > 0.01
                                                     onClicked: AppController.resetScrollSpeed()
