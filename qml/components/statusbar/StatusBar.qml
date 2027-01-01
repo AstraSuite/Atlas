@@ -161,7 +161,7 @@ StyledRect {
             StyledSlider {
                 id: zoomSlider
                 implicitWidth: 80
-                implicitHeight: 8
+                implicitHeight: 6
                 from: 0.0
                 to: 1.0
                 value: (root.zoomLevel - 48) / (180 - 48)

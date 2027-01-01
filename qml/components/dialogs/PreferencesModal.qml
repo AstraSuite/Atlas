@@ -644,11 +644,6 @@ MouseArea {
                                                 Layout.fillWidth: true
                                                 implicitHeight: Tokens.padding.medium * 2
 
-                                                radius: Tokens.rounding.small
-                                                trackHeight: 10
-                                                handleWidth: 4
-                                                handleHeight: 26
-                                                handleHeightPressed: 32
                                                 from: 0.5
                                                 to: 2.5
                                                 value: AppController.scrollSpeed
