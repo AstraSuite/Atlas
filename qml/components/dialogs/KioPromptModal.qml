@@ -164,7 +164,7 @@ MouseArea {
                     ? (root.request.overwriteItself
                         ? qsTr("\"%1\" cannot be copied onto itself.").arg(root.request.name)
                         : qsTr("\"%1\" already exists in %2.").arg(root.request.name).arg(root.request.destinationDir))
-                    : root.richText ? root.request.text.replace(/<pre>([\s\S]*?)<\/pre>/gi, "<p><tt>$1</tt></p>") : (root.request.text ?? "")
+                    : root.richText ? (root.request.text ?? "").replace(/<pre>([\s\S]*?)<\/pre>/gi, "<p><tt>$1</tt></p>") : (root.request.text ?? "")
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.medium
                 // Some workers (sftp's host check) send HTML, with keys in
