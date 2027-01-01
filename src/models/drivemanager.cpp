@@ -116,15 +116,46 @@ void DriveManager::scan() {
     applyFilters();
 }
 
+// Updates the visible rows with row removes, moves and inserts instead of a
+// reset, so the sidebar can animate drives appearing and going away.
 void DriveManager::applyFilters() {
     const int oldCount = count();
-    beginResetModel();
-    m_visible.clear();
+    QList<Drive> next;
     for (const Drive& d : std::as_const(m_all)) {
         if (m_showHiddenDevices || !isDeviceHidden(d.devicePath, d.name))
-            m_visible.append(d);
+            next.append(d);
     }
-    endResetModel();
+    const auto udiIn = [](const QList<Drive>& list, const QString& udi, int from = 0) {
+        for (int i = from; i < list.size(); ++i) {
+            if (list.at(i).udi == udi)
+                return i;
+        }
+        return -1;
+    };
+    for (int i = static_cast<int>(m_visible.size()) - 1; i >= 0; --i) {
+        if (udiIn(next, m_visible.at(i).udi) < 0) {
+            beginRemoveRows({}, i, i);
+            m_visible.removeAt(i);
+            endRemoveRows();
+        }
+    }
+    for (int i = 0; i < next.size(); ++i) {
+        const int at = udiIn(m_visible, next.at(i).udi, i);
+        if (at == i) {
+            m_visible[i] = next.at(i);
+        } else if (at > i) {
+            beginMoveRows({}, at, at, {}, i);
+            m_visible.move(at, i);
+            m_visible[i] = next.at(i);
+            endMoveRows();
+        } else {
+            beginInsertRows({}, i, i);
+            m_visible.insert(i, next.at(i));
+            endInsertRows();
+        }
+    }
+    if (!m_visible.isEmpty())
+        Q_EMIT dataChanged(index(0), index(static_cast<int>(m_visible.size()) - 1));
     if (count() != oldCount)
         Q_EMIT countChanged();
 }
