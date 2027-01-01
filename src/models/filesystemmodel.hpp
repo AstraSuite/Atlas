@@ -6,6 +6,8 @@
 // by the same lister, so they update live too.
 
 #include <QAbstractListModel>
+#include <atomic>
+#include <memory>
 #include <QHash>
 #include <QPointer>
 #include <QSet>
@@ -16,7 +18,6 @@
 #include <KFileItem>
 
 class KCoreDirLister;
-class KJob;
 class QFileSystemWatcher;
 
 namespace atlas {
@@ -166,7 +167,8 @@ private:
     QSet<QString> m_expanded;
     QList<FileSystemEntry*> m_rows;
     bool m_rebuildPending = false;
-    QPointer<KJob> m_sizeJob;
+    // Set to stop the running folder-size walk.
+    std::shared_ptr<std::atomic_bool> m_sizeCancel;
     QFileSystemWatcher* m_recentWatcher = nullptr;
     quint64 m_recentGeneration = 0;
     quint64 m_countGeneration = 0;

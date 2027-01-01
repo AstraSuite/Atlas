@@ -7,11 +7,11 @@
 #include "util/recent.hpp"
 
 #include <KCoreDirLister>
-#include <KIO/DirectorySizeJob>
 #include <KIO/Job>
 #include <KIO/ListJob>
 #include <QCollator>
 #include <QDir>
+#include <QDirIterator>
 #include <QFileSystemWatcher>
 #include <QFutureWatcher>
 #include <QTimer>
@@ -84,8 +84,8 @@ FileSystemModel::FileSystemModel(QObject* parent)
 }
 
 FileSystemModel::~FileSystemModel() {
-    if (m_sizeJob)
-        m_sizeJob->kill();
+    if (m_sizeCancel)
+        m_sizeCancel->store(true);
 }
 
 // ---- Properties ----
@@ -614,8 +614,9 @@ void FileSystemModel::syncRows(const QList<FileSystemEntry*>& target) {
 // ---- Sizes ----
 
 void FileSystemModel::startDirectorySize() {
-    if (m_sizeJob)
-        m_sizeJob->kill();
+    if (m_sizeCancel)
+        m_sizeCancel->store(true);
+    m_sizeCancel.reset();
     const bool local = !m_isSearching && m_listUrl.isLocalFile();
     if (!local) {
         if (!m_directorySizeFormatted.isEmpty()) {
@@ -624,17 +625,36 @@ void FileSystemModel::startDirectorySize() {
         }
         return;
     }
-    auto* job = KIO::directorySize(m_listUrl);
-    m_sizeJob = job;
-    connect(job, &KJob::result, this, [this, job] {
-        if (job->error() || job != m_sizeJob)
+    // Walked on a worker thread rather than with KIO::directorySize: that
+    // lists every subfolder as its own job, so sizing a big folder would
+    // hold all of kio_file's workers and stall copies and moves meanwhile.
+    auto cancel = std::make_shared<std::atomic_bool>(false);
+    m_sizeCancel = cancel;
+    const QString root = m_listUrl.toLocalFile();
+    auto* watcher = new QFutureWatcher<qint64>(this);
+    connect(watcher, &QFutureWatcher<qint64>::finished, this, [this, watcher, cancel] {
+        watcher->deleteLater();
+        const qint64 total = watcher->result();
+        if (cancel->load() || cancel != m_sizeCancel || total < 0)
             return;
-        const QString formatted = format::size(static_cast<qint64>(job->totalSize()));
+        const QString formatted = format::size(total);
         if (m_directorySizeFormatted != formatted) {
             m_directorySizeFormatted = formatted;
             Q_EMIT directorySizeChanged();
         }
     });
+    watcher->setFuture(QtConcurrent::run([root, cancel] {
+        qint64 total = 0;
+        QDirIterator it(root, QDir::Files | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            if (cancel->load())
+                return qint64(-1);
+            const QFileInfo info = it.nextFileInfo();
+            if (!info.isSymLink())
+                total += info.size();
+        }
+        return total;
+    }));
 }
 
 // Fills in "N items" for folders, per the folder-count preference.
