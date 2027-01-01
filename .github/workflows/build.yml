@@ -19,11 +19,19 @@ jobs:
           pacman -Syu --noconfirm
           pacman -S --noconfirm --needed \
             base-devel \
+            cmake \
             git \
-            rust \
+            ninja \
+            kbookmarks \
+            kcoreaddons \
+            kfilemetadata \
+            kio \
+            kservice \
+            solid \
             qt6-base \
             qt6-declarative \
             qt6-multimedia \
+            qt6-shadertools \
             qt6-svg
 
       - name: Mark git safe directory
@@ -33,22 +41,17 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Sync Cargo version from git tag
-        run: ./scripts/sync-version.sh
-
-      - uses: Swatinem/rust-cache@v2
+      - name: Configure
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
-        run: cargo build --release --locked
-
-      - name: Test
-        run: cargo test --release --locked
+        run: cmake --build build
 
       - name: Start without QML errors
         run: |
           set -o pipefail
           QT_QPA_PLATFORM=offscreen QT_LOGGING_TO_CONSOLE=1 \
-            timeout 20 ./target/release/atlas "$HOME" > run.log 2>&1 || true
+            timeout 20 ./build/atlas "$HOME" > run.log 2>&1 || true
 
           if grep -aiE '\.qml:[0-9]+.*(error|is not a type|Cannot |Unable to assign|TypeError)|binding loop' run.log; then
             echo "::error::QML errors on startup, see the matches above"
