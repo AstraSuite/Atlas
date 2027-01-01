@@ -315,8 +315,8 @@ MouseArea {
                 icon: window.visibility === Window.FullScreen ? "fullscreen_exit" : "fullscreen"
                 font: Tokens.font.icon.small
                 onClicked: {
-                        window.visibility = (window.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen);
-                    }
+                    window.visibility = (window.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen);
+                }
             }
         }
     }

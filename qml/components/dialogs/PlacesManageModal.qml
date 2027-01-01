@@ -251,9 +251,9 @@ MouseArea {
                                             icon: "edit"
                                             font: Tokens.font.icon.small
                                             onClicked: {
-                                                    root.expanded = false;
-                                                    root.editPlaceRequested(placeRowCard.index, placeRowCard.name, placeRowCard.path, placeRowCard.iconName, placeRowCard.isCustom);
-                                                }
+                                                root.expanded = false;
+                                                root.editPlaceRequested(placeRowCard.index, placeRowCard.name, placeRowCard.path, placeRowCard.iconName, placeRowCard.isCustom);
+                                            }
 
                                             StyledToolTip {
                                                 text: qsTr("Edit place")
@@ -382,9 +382,9 @@ MouseArea {
                                         inactiveOnColour: devRowCard.modelData.isHidden ? Colours.palette.m3error : Colours.palette.m3primary
                                         font: Tokens.font.icon.small
                                         onClicked: {
-                                                DriveManager.toggleDeviceHidden(devRowCard.modelData.devicePath);
-                                                root.refreshDevices();
-                                            }
+                                            DriveManager.toggleDeviceHidden(devRowCard.modelData.devicePath);
+                                            root.refreshDevices();
+                                        }
 
                                         StyledToolTip {
                                             text: devRowCard.modelData.isHidden ? qsTr("Show in sidebar") : qsTr("Hide from sidebar")

@@ -233,10 +233,10 @@ MouseArea {
                             icon: "close"
                             font: Tokens.font.icon.small
                             onClicked: {
-                                    iconSearchInput.text = "";
-                                    root.iconSearchQuery = "";
-                                    root.updateIcons();
-                                }
+                                iconSearchInput.text = "";
+                                root.iconSearchQuery = "";
+                                root.updateIcons();
+                            }
                         }
                     }
                 }
