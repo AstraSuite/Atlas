@@ -2,6 +2,8 @@
 
 #include "app/appcontroller.hpp"
 #include "util/paths.hpp"
+#include "util/process.hpp"
+#include "util/settings.hpp"
 
 #include <QDir>
 #include <QFile>
@@ -86,13 +88,56 @@ PapirusWatcher::PapirusWatcher() {
     connect(&m_debounce, &QTimer::timeout, this, &PapirusWatcher::onDebounceTimeout);
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, &m_debounce, qOverload<>(&QTimer::start));
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, &m_debounce, qOverload<>(&QTimer::start));
-    scanAndWatch();
-    m_lastColor = detectCurrentColor();
-    m_lastSymlinkTarget = detectColorFromSymlink();
+    m_enabled = settings::value(QStringLiteral("icons/papirusFolders"), true).toBool();
+    updateState();
+}
+
+void PapirusWatcher::updateState() {
+    const bool active = m_enabled && isThemeActive() && isAvailable();
+    if (active) {
+        scanAndWatch();
+        m_lastColor = detectCurrentColor();
+        m_lastSymlinkTarget = detectColorFromSymlink();
+    } else {
+        m_debounce.stop();
+        if (!m_watcher.files().isEmpty())
+            m_watcher.removePaths(m_watcher.files());
+        if (!m_watcher.directories().isEmpty())
+            m_watcher.removePaths(m_watcher.directories());
+    }
+    if (active != m_active) {
+        m_active = active;
+        if (active)
+            Q_EMIT colorChanged(m_lastColor);
+    }
+    Q_EMIT stateChanged();
+}
+
+void PapirusWatcher::setEnabled(bool enabled) {
+    if (m_enabled == enabled)
+        return;
+    m_enabled = enabled;
+    settings::set(QStringLiteral("icons/papirusFolders"), enabled);
+    updateState();
+}
+
+bool PapirusWatcher::isThemeActive() const {
+    return QIcon::themeName().contains(QLatin1String("papirus"), Qt::CaseInsensitive);
+}
+
+bool PapirusWatcher::setColor(const QString& color) {
+    if (!m_active)
+        return false;
+    const QString exe = process::find(QStringLiteral("papirus-folders"));
+    if (exe.isEmpty())
+        return false;
+    const bool ok = process::run(exe, { QStringLiteral("-C"), color }, 5000).ok();
+    reload();
+    return ok;
 }
 
 QString PapirusWatcher::currentColor() const {
-    return detectCurrentColor();
+    return m_active ? detectCurrentColor() : QString();
 }
 
 QStringList PapirusWatcher::availableColors() const {
@@ -100,7 +145,13 @@ QStringList PapirusWatcher::availableColors() const {
 }
 
 bool PapirusWatcher::isAvailable() const {
-    return !QStandardPaths::findExecutable(QStringLiteral("papirus-folders")).isEmpty() || !detectColorFromSymlink().isEmpty();
+    if (QStandardPaths::findExecutable(QStringLiteral("papirus-folders")).isEmpty())
+        return false;
+    for (const QString& base : iconBaseDirs()) {
+        if (QFileInfo::exists(base + QStringLiteral("/Papirus/index.theme")))
+            return true;
+    }
+    return false;
 }
 
 void PapirusWatcher::addPath(const QString& path, bool isDir) {
@@ -138,6 +189,8 @@ void PapirusWatcher::scanAndWatch() {
 }
 
 void PapirusWatcher::onDebounceTimeout() {
+    if (!m_active)
+        return;
     // Watch again anything that was replaced or recreated.
     scanAndWatch();
     const QString color = detectCurrentColor();
@@ -156,6 +209,13 @@ void PapirusWatcher::notify(const QString& color) {
 }
 
 void PapirusWatcher::reload() {
+    // The icon theme may have changed since; only reload icons then.
+    updateState();
+    if (!m_active) {
+        AppController::instance()->triggerIconReload();
+        Q_EMIT themeReloaded();
+        return;
+    }
     scanAndWatch();
     m_lastColor = detectCurrentColor();
     m_lastSymlinkTarget = detectColorFromSymlink();

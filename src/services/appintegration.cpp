@@ -422,7 +422,7 @@ QString AppIntegration::getSystemGeometry(int index) const {
 }
 
 bool AppIntegration::isPapirusAvailable() const {
-    return PapirusWatcher::instance()->isAvailable();
+    return PapirusWatcher::instance()->active();
 }
 
 QString AppIntegration::currentPapirusColor() const {
@@ -434,12 +434,7 @@ QStringList AppIntegration::availablePapirusColors() const {
 }
 
 bool AppIntegration::setPapirusColor(const QString& color) const {
-    const QString exe = process::find(QStringLiteral("papirus-folders"));
-    if (exe.isEmpty())
-        return false;
-    const bool ok = process::run(exe, { QStringLiteral("-C"), color }, 5000).ok();
-    reloadIconTheme();
-    return ok;
+    return PapirusWatcher::instance()->setColor(color);
 }
 
 void AppIntegration::reloadIconTheme() const {
