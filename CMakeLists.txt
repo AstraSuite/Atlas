@@ -49,10 +49,15 @@ set(ATLAS_RESOURCES
     assets/runner/sounds/reached.wav)
 
 # Everything lives under qrc:/qt/qml/atlas/, where the QML expects it.
+# NO_GENERATE_EXTRA_QMLDIRS: Qt 6.8+ (policy QTP0004) writes a qmldir into
+# every QML subfolder that points back at this module. main.qml's folder then
+# brings in "atlas" a second time beside its own "import atlas", and on Qt
+# 6.12.1 an installed Atlas fails to start with '"atlas" is ambiguous'.
 qt_add_qml_module(atlas
     URI atlas
     VERSION 1.0
     NO_PLUGIN
+    NO_GENERATE_EXTRA_QMLDIRS
     QML_FILES ${ATLAS_QML}
     RESOURCES ${ATLAS_RESOURCES}
     SOURCES ${ATLAS_SOURCES})
