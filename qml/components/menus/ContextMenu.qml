@@ -151,6 +151,14 @@ MouseArea {
                                 list.push({ text: qsTr("Preview (Space)"), icon: "visibility", action: "preview" });
                             }
                             list.push({ text: qsTr("Open"), icon: "open_in_new", action: "open" });
+                            // Atlas's own viewers, for the files they handle.
+                            const viewer = FileViewers.kindFor(root.targetItem.path);
+                            if (viewer === "text")
+                                list.push({ text: qsTr("Edit in Atlas"), icon: "edit_note", action: "openInAtlas" });
+                            else if (viewer === "pdf")
+                                list.push({ text: qsTr("View in Atlas"), icon: "picture_as_pdf", action: "openInAtlas" });
+                            else if (viewer === "archive")
+                                list.push({ text: qsTr("Browse Archive"), icon: "folder_zip", action: "openInAtlas" });
                             list.push({ text: qsTr("Open With..."), icon: "open_with", action: "openWith" });
                         }
 

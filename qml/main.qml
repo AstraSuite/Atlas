@@ -10,6 +10,7 @@ import "components/statusbar"
 import "components/menus"
 import "components/dialogs"
 import "components/media"
+import "components/viewers"
 import atlas
 
 ApplicationWindow {
@@ -364,7 +365,9 @@ ApplicationWindow {
                         Layout.fillHeight: true
                         targetPath: splitContainer.currentSelectedPath
                         onPreviewClicked: path => {
-                            mediaViewerModal.openFile(path, splitContainer.activeModel);
+                            // Text, PDFs and archives open in Atlas's viewers.
+                            if (!fileViewerModal.openFile(path))
+                                mediaViewerModal.openFile(path, splitContainer.activeModel);
                         }
                     }
                 }
@@ -453,6 +456,8 @@ ApplicationWindow {
 
                 if (action === "preview" && item) {
                     mediaViewerModal.openFile(item.path, splitContainer.activeModel);
+                } else if (action === "openInAtlas" && item) {
+                    fileViewerModal.openFile(item.path);
                 } else if (action === "open" && item) {
                     if (item.isDir) {
                         window.setActiveDirectory(item.path);
@@ -761,13 +766,20 @@ ApplicationWindow {
             id: mediaViewerModal
         }
 
+        // Text, PDF and archive viewers.
+        FileViewerModal {
+            id: fileViewerModal
+
+            onShowFolderRequested: path => window.setActiveDirectory(path)
+        }
+
         // The address-bar editor, the subfolder search and the footer filter
         // close on a click elsewhere. A click on a file keeps a search, so a
         // result can be picked; the click itself always goes through.
         MouseArea {
             id: floatingDismiss
 
-            readonly property bool modalOpen: mediaViewerModal.expanded || newItemModal.expanded || editPlaceModal.expanded || compressModal.expanded || openWithModal.expanded || preferencesModal.expanded || mediaToolsModal.expanded || runnerGameModal.isOpen || vectorBloomOverlay.isOpen
+            readonly property bool modalOpen: mediaViewerModal.expanded || fileViewerModal.expanded || newItemModal.expanded || editPlaceModal.expanded || compressModal.expanded || openWithModal.expanded || preferencesModal.expanded || mediaToolsModal.expanded || runnerGameModal.isOpen || vectorBloomOverlay.isOpen
 
             // Whether the point is on a file: any visible item under it that
             // carries a file entry, not only the topmost one.
@@ -907,7 +919,7 @@ ApplicationWindow {
 
         AppShortcut {
             actionId: "view.previewMedia"
-            active: !mediaViewerModal.expanded && !newItemModal.expanded && !editPlaceModal.expanded && !compressModal.expanded && !openWithModal.expanded && !preferencesModal.expanded && !mediaToolsModal.expanded && !runnerGameModal.isOpen && !vectorBloomOverlay.isOpen
+            active: !mediaViewerModal.expanded && !fileViewerModal.expanded && !newItemModal.expanded && !editPlaceModal.expanded && !compressModal.expanded && !openWithModal.expanded && !preferencesModal.expanded && !mediaToolsModal.expanded && !runnerGameModal.isOpen && !vectorBloomOverlay.isOpen
             onActivated: {
                 let paths = splitContainer.selectedPaths;
                 if (paths && paths.length > 0) {
