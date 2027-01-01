@@ -180,13 +180,6 @@ StyledRect {
             disabled: !root.activeTab || !root.activeTab.canGoForward
             onClicked: root.activeTab.goForward()
         }
-        NavButton {
-            icon: "arrow_upward"
-        label.anchors.verticalCenterOffset: 0
-            tip: qsTr("Up (Alt+Up)")
-            disabled: !root.activeTab
-            onClicked: root.activeTab.goUp()
-        }
         // Path & Breadcrumbs Bar / Search Bar
         StyledRect {
             id: location
@@ -593,16 +586,6 @@ StyledRect {
             }
 
 
-        }
-
-        // caelestia-shell's HeaderBar hidden-files toggle.
-        NavButton {
-            type: IconButton.Tonal
-            icon: "visibility"
-            isToggle: true
-            checked: AppController.showHidden
-            tip: qsTr("Show hidden files (Ctrl+H)")
-            onClicked: AppController.showHidden = !AppController.showHidden
         }
 
         IconTextButton {
