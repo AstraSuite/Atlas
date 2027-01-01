@@ -181,20 +181,6 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     spacing: 0
 
-                    TabBar {
-                        Layout.fillWidth: true
-                        onTabContextMenuRequested: (idx, gx, gy) => {
-                            tabContextMenu.open(gx, gy, idx);
-                        }
-                        onFilesDropped: (sources, destDir, x, y) => {
-                            dropActionMenu.sourceFiles = sources;
-                            dropActionMenu.targetDir = destDir;
-                            dropActionMenu.menuX = x;
-                            dropActionMenu.menuY = y;
-                            dropActionMenu.expanded = true;
-                        }
-                    }
-
                     NavigationBar {
                         id: navBar
                         Layout.fillWidth: true
@@ -247,6 +233,20 @@ ApplicationWindow {
 
                         onSearchRequested: query => {
                             splitContainer.searchQuery = query;
+                        }
+                    }
+
+                    TabBar {
+                        Layout.fillWidth: true
+                        onTabContextMenuRequested: (idx, gx, gy) => {
+                            tabContextMenu.open(gx, gy, idx);
+                        }
+                        onFilesDropped: (sources, destDir, x, y) => {
+                            dropActionMenu.sourceFiles = sources;
+                            dropActionMenu.targetDir = destDir;
+                            dropActionMenu.menuX = x;
+                            dropActionMenu.menuY = y;
+                            dropActionMenu.expanded = true;
                         }
                     }
                 }
