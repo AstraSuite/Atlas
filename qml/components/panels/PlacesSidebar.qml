@@ -13,7 +13,7 @@ StyledRect {
 
     signal editPlaceRequested(int index, string name, string path, string iconName, bool isCustom)
     signal placeContextMenuRequested(real globalX, real globalY, int index, string name, string path, string iconName, bool isCustom, bool isTrash)
-    signal deviceContextMenuRequested(real globalX, real globalY, string devPath, string name, string mountPt, bool isMounted)
+    signal deviceContextMenuRequested(real globalX, real globalY, string devPath, string name, string mountPt, bool isMounted, string kind)
     signal filesDropped(var sourceFiles, string targetDir, real mouseX, real mouseY)
     signal managePlacesRequested()
     signal connectServerRequested()
@@ -445,6 +445,8 @@ StyledRect {
                         required property string model
                         required property bool isMounted
                         required property bool isRemovable
+                        // "disk", "network" or "phone".
+                        required property string kind
                         required property real bytesFree
                         required property real bytesTotal
                         required property string freeSpaceFormatted
@@ -524,7 +526,7 @@ StyledRect {
                             spacing: Tokens.spacing.medium
 
                             MaterialIcon {
-                                text: driveItem.isRemovable ? "usb" : "hard_drive"
+                                text: driveItem.kind === "phone" ? "smartphone" : driveItem.kind === "network" ? "lan" : driveItem.isRemovable ? "usb" : "hard_drive"
                                 color: driveItem.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                                 pointSize: AppController.placesIconSize
                                 fill: driveItem.selected ? 1 : 0
@@ -559,7 +561,7 @@ StyledRect {
                                 StyledText {
                                     Layout.fillWidth: true
                                     visible: !driveItem.isMounted || driveItem.bytesTotal === 0
-                                    text: `${driveItem.fsType} (${driveItem.sizeFormatted})`
+                                    text: driveItem.kind === "phone" ? qsTr("Phone (MTP)") : driveItem.sizeFormatted.length > 0 ? `${driveItem.fsType} (${driveItem.sizeFormatted})` : driveItem.fsType
                                     color: Colours.palette.m3outline
                                     font: Tokens.font.label.small
                                     elide: Text.ElideRight
@@ -583,7 +585,7 @@ StyledRect {
                                     }
                                 } else if (mouse.button === Qt.RightButton) {
                                     let globalPos = mapToItem(null, mouse.x, mouse.y);
-                                    root.deviceContextMenuRequested(globalPos.x, globalPos.y, driveItem.devicePath, driveItem.name, driveItem.mountPoint, driveItem.isMounted);
+                                    root.deviceContextMenuRequested(globalPos.x, globalPos.y, driveItem.devicePath, driveItem.name, driveItem.mountPoint, driveItem.isMounted, driveItem.kind);
                                 } else {
                                     if (driveItem.isMounted && driveItem.mountPoint && driveItem.mountPoint.length > 0) {
                                         if (root.activeTab) {
@@ -601,7 +603,9 @@ StyledRect {
 
                             StyledToolTip {
                                 text: {
-                                    if (driveItem.isMounted && driveItem.bytesTotal > 0) {
+                                    if (driveItem.kind === "phone") {
+                                        return driveItem.model.length > 0 ? driveItem.model : driveItem.name;
+                                    } else if (driveItem.isMounted && driveItem.bytesTotal > 0) {
                                         let used = driveItem.bytesTotal - driveItem.bytesFree;
                                         let percent = Math.round((used / driveItem.bytesTotal) * 100);
                                         return qsTr("Used: %1\nFree: %2\nTotal: %3 (%4% used)")

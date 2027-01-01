@@ -179,8 +179,8 @@ ApplicationWindow {
                     placeContextMenu.openForPlace(gx, gy, idx, name, path, iconName, custom, trash);
                 }
 
-                onDeviceContextMenuRequested: (gx, gy, devPath, name, mountPt, mounted) => {
-                    placeContextMenu.openForDevice(gx, gy, devPath, name, mountPt, mounted);
+                onDeviceContextMenuRequested: (gx, gy, devPath, name, mountPt, mounted, kind) => {
+                    placeContextMenu.openForDevice(gx, gy, devPath, name, mountPt, mounted, kind);
                 }
 
                 onEditPlaceRequested: (index, name, path, iconName, isCustom) => {

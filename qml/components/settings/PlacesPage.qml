@@ -165,7 +165,7 @@ Item {
 
                         first: index === 0
                         last: index === root.allDevicesList.length - 1
-                        iconName: modelData.isRemovable ? "usb" : "hard_drive"
+                        iconName: modelData.kind === "phone" ? "smartphone" : modelData.kind === "network" ? "lan" : modelData.isRemovable ? "usb" : "hard_drive"
                         text: modelData.name + (modelData.sizeFormatted ? ` (${modelData.sizeFormatted})` : "")
                         subtext: [modelData.devicePath, modelData.fsType, modelData.mountPoint || qsTr("not mounted")].filter(s => s).join(" • ")
                         checked: !modelData.isHidden

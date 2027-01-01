@@ -17,6 +17,8 @@ MouseArea {
     property bool isTrash: false
     property bool isDevice: false
     property bool isMounted: false
+    // The device's kind: "disk", "network" or "phone".
+    property string deviceKind: "disk"
     property string devicePath: ""
     property bool submenuOpen: false
     property real submenuY: 0
@@ -40,7 +42,8 @@ MouseArea {
         expanded = true;
     }
 
-    function openForDevice(x, y, devPath, name, mountPt, mounted) {
+    function openForDevice(x, y, devPath, name, mountPt, mounted, kind) {
+        deviceKind = kind || "disk";
         menuX = x;
         menuY = y;
         devicePath = devPath;
@@ -121,13 +124,18 @@ MouseArea {
                             list.push({ text: qsTr("Open in New Tab"), icon: "tab", action: "openTab" });
                             list.push({ text: qsTr("Open in New Window"), icon: "open_in_new", action: "openWindow" });
                             list.push({ text: qsTr("Open in Split View"), icon: "splitscreen", action: "openSplit" });
-                            list.push({ text: qsTr("Open in Terminal"), icon: "terminal", action: "openTerminal" });
-                            list.push({ text: qsTr("Unmount"), icon: "eject", action: "unmount" });
-                            list.push({ text: qsTr("Eject & Power Off"), icon: "power_settings_new", action: "eject" });
+                            // A phone is browsed through KIO, not mounted.
+                            if (root.deviceKind !== "phone") {
+                                list.push({ text: qsTr("Open in Terminal"), icon: "terminal", action: "openTerminal" });
+                                list.push({ text: qsTr("Unmount"), icon: "eject", action: "unmount" });
+                            }
+                            if (root.deviceKind === "disk")
+                                list.push({ text: qsTr("Eject & Power Off"), icon: "power_settings_new", action: "eject" });
                         } else {
-                            list.push({ text: qsTr("Mount & Open"), icon: "hard_drive", action: "mount" });
+                            list.push({ text: qsTr("Mount & Open"), icon: root.deviceKind === "network" ? "lan" : "hard_drive", action: "mount" });
                             list.push({ text: qsTr("Mount in New Tab"), icon: "tab", action: "mountTab" });
-                            list.push({ text: qsTr("Eject & Power Off"), icon: "power_settings_new", action: "eject" });
+                            if (root.deviceKind === "disk")
+                                list.push({ text: qsTr("Eject & Power Off"), icon: "power_settings_new", action: "eject" });
                         }
                         list.push({ text: qsTr("Hide from Sidebar"), icon: "visibility_off", action: "hideDevice" });
                         list.push({ text: qsTr("Places Icon Size"), icon: "photo_size_select_large", action: "iconSize", hasSubmenu: true });
