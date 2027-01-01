@@ -19,7 +19,7 @@ StyledRect {
     signal connectServerRequested()
 
     implicitWidth: sidebarWidth
-    color: Colours.tPalette.m3surfaceContainer
+    color: Colours.tty ? Colours.tPalette.m3surfaceContainer : "transparent"
 
     // TTY: the whole sidebar is one box, its title where the header was
     TtyBox {

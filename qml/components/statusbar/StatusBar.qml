@@ -23,7 +23,7 @@ StyledRect {
     readonly property string sep: Colours.tty ? "│  " : "•  "
 
     implicitHeight: statusRow.implicitHeight + Tokens.padding.extraSmall * 2
-    color: Colours.tty ? Colours.palette.m3surfaceContainerHigh : Colours.tPalette.m3surfaceContainer
+    color: Colours.tty ? Colours.palette.m3surfaceContainerHigh : "transparent"
 
     Rectangle {
         anchors.top: parent.top
