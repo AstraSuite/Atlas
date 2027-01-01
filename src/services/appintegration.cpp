@@ -209,6 +209,19 @@ QVariantList AppIntegration::getCustomActions(const QString& currentDir, const Q
         });
     }
     addServiceMenuActions(currentDir, selectedPaths, out);
+
+    // Some apps install the same action as a Nautilus script and a KDE
+    // service menu; keep the service menu, which brings its icon.
+    QSet<QString> serviceNames;
+    for (const QVariant& v : std::as_const(out)) {
+        const QVariantMap m = v.toMap();
+        if (m.value(QStringLiteral("id")).toString().startsWith(QLatin1String("service:")))
+            serviceNames.insert(m.value(QStringLiteral("name")).toString());
+    }
+    out.erase(std::remove_if(out.begin(), out.end(), [&](const QVariant& v) {
+        const QVariantMap m = v.toMap();
+        return m.value(QStringLiteral("isScript")).toBool() && serviceNames.contains(m.value(QStringLiteral("name")).toString());
+    }), out.end());
     return out;
 }
 
