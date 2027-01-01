@@ -72,7 +72,7 @@ MouseArea {
                         implicitWidth: mi1Row.implicitWidth + 24
                         implicitHeight: Colours.tty ? 26 : 36
                         radius: Tokens.rounding.medium
-                        color: !Colours.tty && (mi1Hover.containsMouse) ? Colours.tPalette.m3surfaceContainerHigh : "transparent"
+                        color: "transparent"
 
                         TtyMenuRow {
                             anchors.fill: parent
@@ -93,11 +93,10 @@ MouseArea {
                             StyledText { text: qsTr("Split Tab Side-by-Side"); font: Tokens.font.body.medium; color: Colours.palette.m3onSurface }
                         }
 
-                        MouseArea {
+                        StateLayer {
                             id: mi1Hover
-                            anchors.fill: parent
                             hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
+                            stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                             onClicked: {
                                 root.expanded = false;
                                 TabManager.splitTabWith(root.targetTabIndex, "");
@@ -111,7 +110,7 @@ MouseArea {
                         implicitWidth: mi2Row.implicitWidth + 24
                         implicitHeight: Colours.tty ? 26 : 36
                         radius: Tokens.rounding.medium
-                        color: !Colours.tty && (mi2Hover.containsMouse) ? Colours.tPalette.m3surfaceContainerHigh : "transparent"
+                        color: "transparent"
 
                         TtyMenuRow {
                             anchors.fill: parent
@@ -131,11 +130,10 @@ MouseArea {
                             StyledText { text: qsTr("Duplicate Tab"); font: Tokens.font.body.medium; color: Colours.palette.m3onSurface }
                         }
 
-                        MouseArea {
+                        StateLayer {
                             id: mi2Hover
-                            anchors.fill: parent
                             hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
+                            stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                             onClicked: {
                                 root.expanded = false;
                                 TabManager.duplicateTab(root.targetTabIndex);
@@ -149,7 +147,7 @@ MouseArea {
                         implicitWidth: mi3Row.implicitWidth + 24
                         implicitHeight: Colours.tty ? 26 : 36
                         radius: Tokens.rounding.medium
-                        color: !Colours.tty && (mi3Hover.containsMouse) ? Colours.tPalette.m3surfaceContainerHigh : "transparent"
+                        color: "transparent"
                         visible: TabManager.count > 1
 
                         TtyMenuRow {
@@ -172,11 +170,10 @@ MouseArea {
                             StyledText { text: qsTr("Close Tab"); font: Tokens.font.body.medium; color: Colours.palette.m3error }
                         }
 
-                        MouseArea {
+                        StateLayer {
                             id: mi3Hover
-                            anchors.fill: parent
                             hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
+                            stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                             onClicked: {
                                 root.expanded = false;
                                 TabManager.closeTab(root.targetTabIndex);
