@@ -667,7 +667,7 @@ void FileSystemModel::countFolders(const QList<FileSystemEntry*>& entries) {
     for (FileSystemEntry* e : entries) {
         if (!e->isDir() || e->localPath().isEmpty())
             continue;
-        if (mode == 1 && e->item().isSlow())
+        if (mode == 1 && e->item().isOnRemoteStorage())
             continue;
         targets.append(e);
         dirs.append(e->localPath());
