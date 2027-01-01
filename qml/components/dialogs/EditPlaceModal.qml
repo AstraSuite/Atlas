@@ -81,6 +81,7 @@ MouseArea {
 
             // Header with current selected icon preview
             RowLayout {
+                Layout.fillWidth: true
                 spacing: Tokens.spacing.small
 
                 StyledRect {
@@ -108,6 +109,7 @@ MouseArea {
                     }
 
                     StyledText {
+                        Layout.fillWidth: true
                         text: root.placePath
                         color: Colours.palette.m3outline
                         font: Tokens.font.body.small
