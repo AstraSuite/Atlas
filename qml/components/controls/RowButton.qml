@@ -1,8 +1,13 @@
+pragma ComponentBehavior: Bound
+
+// Adapted from caelestia-shell (30089ef7, modules/nexus/common/RowButton.qml), GPL-3.0-or-later.
+// Copyright (c) the caelestia-shell contributors; see THIRD_PARTY_NOTICES.md.
+
 import QtQuick
 import QtQuick.Layouts
+import atlas
 import "../"
 import "../containers"
-import atlas
 
 ConnectedRect {
     id: root
@@ -10,24 +15,22 @@ ConnectedRect {
     property alias icon: iconLabel.text
     property alias text: label.text
     property alias subtext: subLabel.text
-    property string trailingIcon: ""
+    property string trailingIcon
     property alias disabled: stateLayer.disabled
-    property color iconColor: Colours.palette.m3onSurfaceVariant
 
     readonly property alias iconLabel: iconLabel
     readonly property alias label: label
     readonly property alias subLabel: subLabel
 
-    signal clicked()
+    signal clicked(event: MouseEvent)
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(48, row.implicitHeight + Tokens.padding.medium * 2)
+    implicitHeight: row.implicitHeight + Tokens.padding.medium * 2
 
     StateLayer {
         id: stateLayer
-        anchors.fill: parent
-        radius: parent.radius
-        onClicked: root.clicked()
+
+        onClicked: e => root.clicked(e)
     }
 
     RowLayout {
@@ -36,11 +39,10 @@ ConnectedRect {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: Tokens.padding.large
-        anchors.rightMargin: Tokens.padding.large
+        anchors.margins: Tokens.padding.largeIncreased
 
         spacing: Tokens.spacing.medium
-        opacity: root.disabled ? 0.45 : 1.0
+        opacity: root.disabled ? 0.5 : 1
 
         Behavior on opacity {
             Anim {}
@@ -48,40 +50,51 @@ ConnectedRect {
 
         MaterialIcon {
             id: iconLabel
-            visible: text.length > 0
-            color: root.iconColor
+
+            color: Colours.palette.m3onSurfaceVariant
             fontStyle: Tokens.font.icon.medium
+            fill: 1
         }
 
-        ColumnLayout {
+        Column {
             id: column
+
             Layout.fillWidth: true
-            spacing: 2
+            spacing: 0
 
             StyledText {
                 id: label
-                Layout.fillWidth: true
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+
                 font: Tokens.font.body.small
-                color: Colours.palette.m3onSurface
                 elide: Text.ElideRight
             }
 
             StyledText {
                 id: subLabel
-                Layout.fillWidth: true
-                visible: text.length > 0
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+
+                visible: text
                 color: Colours.palette.m3outline
                 font: Tokens.font.label.small
                 elide: Text.ElideRight
             }
         }
 
-        MaterialIcon {
-            id: trailingIconItem
-            visible: root.trailingIcon.length > 0
-            text: root.trailingIcon
-            color: Colours.palette.m3onSurfaceVariant
-            fontStyle: Tokens.font.icon.small
+        Loader {
+            asynchronous: true
+            active: root.trailingIcon
+            visible: active
+
+            sourceComponent: MaterialIcon {
+                text: root.trailingIcon
+                color: Colours.palette.m3onSurfaceVariant
+                fontStyle: Tokens.font.icon.medium
+            }
         }
     }
 }
