@@ -11,9 +11,12 @@ Shortcut {
     property string actionId: ""
     // Optional dynamic gate, e.g. "only while no modal is open".
     property bool active: true
+    // Keeps working while ShortcutManager is suspended (the terminal has
+    // focus), for the few shortcuts that must reach it, like its own toggle.
+    property bool alwaysActive: false
 
     context: Qt.ApplicationShortcut
     // Empty while the key recorder is open so it can capture the combo.
     sequences: ShortcutManager.recording ? [] : (ShortcutManager.bindings[root.actionId] || [])
-    enabled: root.active && !ShortcutManager.recording
+    enabled: root.active && !ShortcutManager.recording && (root.alwaysActive || !ShortcutManager.suspended)
 }

@@ -33,7 +33,7 @@ Only overrides are saved, as compact JSON under `shortcuts/bindings` in
 
 ```ini
 [shortcuts]
-bindings={"file.newFolder":["Ctrl+Shift+N"],"tools.terminal":["F4"]}
+bindings={"file.newFolder":["Ctrl+Shift+N"],"tools.terminal":["Ctrl+Alt+T"]}
 ```
 
 Setting an action back to exactly its defaults removes its override, and resetting
@@ -160,4 +160,5 @@ The settings page picks up the new entry on its own.
 
 | Action | Id | Default keys |
 |--------|----|--------------|
-| Open in Terminal | `tools.terminal` | `F4`, `Shift+F4`, `Ctrl+Alt+T`, `` Ctrl+` `` |
+| Open in Terminal | `tools.terminal` | `Shift+F4`, `Ctrl+Alt+T` |
+| Toggle Terminal Panel | `view.terminalPanel` | `F4`, `` Ctrl+` `` (opens your terminal app when qmltermwidget isn't installed) |

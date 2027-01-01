@@ -10,6 +10,8 @@ StyledRect {
     required property var activeTab
     property int activePane: activeTab ? activeTab.activePane : 0
     property bool isEditingPath: false
+    // Whether the terminal panel is open, for the menu's check mark.
+    property bool terminalOpen: false
     property bool isFiltering: false
     property string filterText: ""
     property var pathSuggestions: []
@@ -772,6 +774,8 @@ StyledRect {
         onItemSelected: item => {
             if (item.value === "preview")
                 root.togglePreview();
+            else if (item.value === "terminal")
+                root.toggleTerminal();
             else if (item.value === "places")
                 root.managePlacesRequested();
             else if (item.value === "preferences")
@@ -784,6 +788,12 @@ StyledRect {
                 text: qsTr("Preview Panel")
                 trailingIcon: root.previewOpen ? "check" : ""
                 value: "preview"
+            },
+            MenuItem {
+                icon: "terminal"
+                text: EmbeddedTerminal.available ? qsTr("Terminal Panel") : qsTr("Open in Terminal")
+                trailingIcon: root.terminalOpen ? "check" : ""
+                value: "terminal"
             },
             MenuItem {
                 icon: "tune"

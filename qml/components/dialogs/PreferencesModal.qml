@@ -1147,6 +1147,33 @@ MouseArea {
                                         onClicked: AppIntegration.openScriptsFolder()
                                     }
 
+                                    StyledText {
+                                        text: qsTr("Terminal Panel")
+                                        Layout.topMargin: Tokens.spacing.small
+                                        color: Colours.palette.m3primary
+                                        font: Tokens.font.label.large
+                                    }
+
+                                    StyledText {
+                                        text: EmbeddedTerminal.available
+                                            ? qsTr("F4 opens a terminal under the files, in the current folder. Choose the shell it runs, or any command to start with, such as tmux.")
+                                            : qsTr("Install qmltermwidget to open a terminal under the files with F4. Until then, F4 opens your terminal app.")
+                                        color: Colours.palette.m3onSurfaceVariant
+                                        font: Tokens.font.body.small
+                                        wrapMode: Text.WordWrap
+                                        Layout.fillWidth: true
+                                    }
+
+                                    StyledTextField {
+                                        Layout.fillWidth: true
+                                        visible: EmbeddedTerminal.available
+                                        leadingIcon: "terminal"
+                                        placeholderText: EmbeddedTerminal.defaultShell
+                                        supportingText: qsTr("Empty uses your login shell. Applies to the next shell the panel starts.")
+                                        text: EmbeddedTerminal.shellCommand
+                                        onEditingFinished: EmbeddedTerminal.shellCommand = text
+                                    }
+
                                     Item { implicitHeight: Tokens.padding.small }
                                 }
                             }

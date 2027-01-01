@@ -62,7 +62,8 @@ const QList<Action>& actions() {
     { QStringLiteral("view.zoomIn"), QStringLiteral("Zoom In"), QStringLiteral("Increase the icon size"), QStringLiteral("View"), QStringLiteral("zoom_in"), { QStringLiteral("Ctrl+="), QStringLiteral("Ctrl++") } },
     { QStringLiteral("view.zoomOut"), QStringLiteral("Zoom Out"), QStringLiteral("Decrease the icon size"), QStringLiteral("View"), QStringLiteral("zoom_out"), { QStringLiteral("Ctrl+-") } },
     { QStringLiteral("view.zoomReset"), QStringLiteral("Reset Zoom"), QStringLiteral("Restore the default icon size"), QStringLiteral("View"), QStringLiteral("zoom_out_map"), { QStringLiteral("Ctrl+0") } },
-    { QStringLiteral("tools.terminal"), QStringLiteral("Open in Terminal"), QStringLiteral("Launch a terminal in the current folder"), QStringLiteral("Tools"), QStringLiteral("terminal"), { QStringLiteral("F4"), QStringLiteral("Shift+F4"), QStringLiteral("Ctrl+Alt+T"), QStringLiteral("Ctrl+`") } },
+    { QStringLiteral("tools.terminal"), QStringLiteral("Open in Terminal"), QStringLiteral("Launch a terminal in the current folder"), QStringLiteral("Tools"), QStringLiteral("terminal"), { QStringLiteral("Shift+F4"), QStringLiteral("Ctrl+Alt+T") } },
+    { QStringLiteral("view.terminalPanel"), QStringLiteral("Toggle Terminal Panel"), QStringLiteral("Show or hide the terminal under the files, in the current folder"), QStringLiteral("View"), QStringLiteral("terminal"), { QStringLiteral("F4"), QStringLiteral("Ctrl+`") } },
     };
     return list;
 }
@@ -133,6 +134,13 @@ QVariantList ShortcutManager::shortcuts() const {
         });
     }
     return list;
+}
+
+void ShortcutManager::setSuspended(bool suspended) {
+    if (m_suspended == suspended)
+        return;
+    m_suspended = suspended;
+    Q_EMIT suspendedChanged();
 }
 
 void ShortcutManager::setRecording(bool recording) {

@@ -2,12 +2,10 @@
 
 #include "models/archivemodel.hpp"
 #include "services/textfiles.hpp"
+#include "util/qmlmodules.hpp"
 
-#include <QFile>
 #include <QFileInfo>
-#include <QLibraryInfo>
 #include <QMimeDatabase>
-#include <QQmlEngine>
 
 namespace atlas {
 
@@ -17,16 +15,7 @@ QString FileViewers::kindFor(const QString& path) const {
         return {};
     // QtPdf is optional (on Arch it comes with qt6-webengine); without it
     // PDFs open in their own app.
-    static const bool havePdf = [this] {
-        QStringList paths { QLibraryInfo::path(QLibraryInfo::QmlImportsPath) };
-        if (QQmlEngine* engine = qmlEngine(this))
-            paths += engine->importPathList();
-        for (const QString& dir : std::as_const(paths)) {
-            if (QFile::exists(dir + QStringLiteral("/QtQuick/Pdf/qmldir")))
-                return true;
-        }
-        return false;
-    }();
+    static const bool havePdf = qmlmodules::installed(this, QStringLiteral("QtQuick/Pdf"));
     if (QMimeDatabase().mimeTypeForFile(info).inherits(QStringLiteral("application/pdf")))
         return havePdf ? QStringLiteral("pdf") : QString();
     if (ArchiveModel::canOpen(path))

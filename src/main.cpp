@@ -3,6 +3,7 @@
 #include "providers/thumbnailprovider.hpp"
 #include "services/promptservice.hpp"
 #include "util/qthelpers.hpp"
+#include "services/embeddedterminal.hpp"
 #include "util/stderrfilter.hpp"
 
 #include <QApplication>
@@ -17,6 +18,7 @@ int main(int argc, char** argv) {
     const QString version = QStringLiteral(ATLAS_VERSION);
     atlas::cli::parse(argc, argv, version);
     atlas::stderrfilter::install();
+    atlas::EmbeddedTerminal::setupEnvironment();
     atlas::native::preApplicationSetup();
 
     // A QApplication rather than a QGuiApplication: KIO's widget-side jobs

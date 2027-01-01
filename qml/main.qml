@@ -11,6 +11,7 @@ import "components/menus"
 import "components/dialogs"
 import "components/media"
 import "components/viewers"
+import "components/terminal"
 import atlas
 
 ApplicationWindow {
@@ -31,6 +32,19 @@ ApplicationWindow {
 
     Component.onCompleted: zoomLevel = AppController.iconZoomLevel
     onZoomLevelChanged: AppController.iconZoomLevel = Math.round(zoomLevel)
+
+    // F4: the terminal panel, or the terminal app when QMLTermWidget isn't
+    // installed.
+    function toggleTerminalPanel() {
+        if (!EmbeddedTerminal.available) {
+            AppIntegration.openInTerminal(window.getActiveDirectory());
+            return;
+        }
+        const wasFocused = terminalPanel.terminalFocused;
+        terminalPanel.toggle();
+        if (!terminalPanel.open && wasFocused)
+            splitContainer.focusActiveView();
+    }
 
     function getActiveDirectory() {
         if (!TabManager.currentTab) return "";
@@ -133,13 +147,32 @@ ApplicationWindow {
                 x: sidebar.width + splitContainer.x + splitContainer.dividerX + (splitContainer.dividerWidth - width) / 2
                 y: chromeTop.height - Tokens.rounding.largeIncreased
                 implicitWidth: split ? splitContainer.dividerWidth : 0
-                implicitHeight: parent.height - chromeTop.height - statusBar.height + Tokens.rounding.largeIncreased * 2
+                implicitHeight: parent.height - chromeTop.height - statusBar.height - terminalPanel.height + Tokens.rounding.largeIncreased * 2
                 visible: width > 0.5
                 group: blobGroup
                 radius: 0
                 deformScale: 0
 
                 Behavior on implicitWidth {
+                    Anim {
+                        type: Anim.DefaultSpatial
+                    }
+                }
+            }
+
+            // The terminal panel is a container of its own too: the frame
+            // runs across between it and the files.
+            BlobRect {
+                x: sidebar.width - Tokens.rounding.largeIncreased
+                y: terminalPanel.y
+                implicitWidth: parent.width - sidebar.width - (previewPanel.width > 0 ? previewPanel.width : Tokens.padding.small) + Tokens.rounding.largeIncreased * 2
+                implicitHeight: terminalPanel.open ? terminalPanel.gap : 0
+                visible: height > 0.5 && terminalPanel.visible
+                group: blobGroup
+                radius: 0
+                deformScale: 0
+
+                Behavior on implicitHeight {
                     Anim {
                         type: Anim.DefaultSpatial
                     }
@@ -242,9 +275,8 @@ ApplicationWindow {
                             previewPanel.expanded = !previewPanel.expanded;
                         }
 
-                        onToggleTerminal: {
-                            AppIntegration.openInTerminal(window.getActiveDirectory());
-                        }
+                        terminalOpen: terminalPanel.open
+                        onToggleTerminal: window.toggleTerminalPanel()
 
                         onPreferencesRequested: {
                             preferencesModal.expanded = true;
@@ -408,6 +440,17 @@ ApplicationWindow {
                             type: Anim.DefaultEffects
                         }
                     }
+                }
+
+                // Toggled with F4; needs the optional QMLTermWidget module.
+                TerminalPanel {
+                    id: terminalPanel
+
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: implicitHeight
+                    gap: splitContainer.dividerWidth
+                    directory: window.getActiveDirectory()
+                    background: Colours.palette.m3surface
                 }
 
                 StatusBar {
@@ -851,7 +894,8 @@ ApplicationWindow {
         Shortcut {
             sequences: ["Escape"]
             context: Qt.ApplicationShortcut
-            enabled: floatingDismiss.enabled
+            // Esc belongs to the terminal (and vim in it) while it has focus.
+            enabled: floatingDismiss.enabled && !ShortcutManager.suspended
             onActivated: floatingDismiss.dismissOne()
         }
 
@@ -1134,6 +1178,13 @@ ApplicationWindow {
                     }
                 }
             }
+        }
+
+        AppShortcut {
+            actionId: "view.terminalPanel"
+            // Also closes the panel from inside the terminal.
+            alwaysActive: true
+            onActivated: window.toggleTerminalPanel()
         }
 
         AppShortcut {
