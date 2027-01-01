@@ -18,6 +18,8 @@ StyledRect {
     // The subfolder search, typed in the address bar. The footer field only
     // filters the open folder.
     property bool isDeepSearching: false
+    // Shown as a check beside the menu's Preview Panel entry.
+    property bool previewOpen: false
     property string deepQuery: ""
     // The location pill's height, for the tab track under it.
     readonly property real locationHeight: location.implicitHeight
@@ -146,6 +148,7 @@ StyledRect {
     signal reload()
     signal filterRequested(string filter)
     signal preferencesRequested()
+    signal managePlacesRequested()
     signal specialProtocolInvoked(int protocolId)
 
     implicitHeight: location.implicitHeight + Tokens.padding.medium * 2
@@ -744,18 +747,51 @@ StyledRect {
             }
         }
 
+        // Dolphin-style app menu: the less used window controls in one place.
         NavButton {
-            icon: "info"
-            tip: qsTr("Preview panel (F1)")
+            id: appMenuButton
+
+            icon: "menu"
+            tip: appMenu.expanded ? "" : qsTr("Menu")
             disabled: false
-            onClicked: root.togglePreview()
+            onClicked: appMenu.expanded = !appMenu.expanded
         }
-        NavButton {
-            icon: "settings"
-            tip: qsTr("Preferences (Ctrl+,)")
-            disabled: false
-            onClicked: root.preferencesRequested()
-        }    }
+    }
+
+    Menu {
+        id: appMenu
+
+        attachTo: appMenuButton
+        marginY: Tokens.spacing.small
+        active: null
+        onItemSelected: item => {
+            if (item.value === "preview")
+                root.togglePreview();
+            else if (item.value === "places")
+                root.managePlacesRequested();
+            else if (item.value === "preferences")
+                root.preferencesRequested();
+        }
+
+        items: [
+            MenuItem {
+                icon: "info"
+                text: qsTr("Preview Panel")
+                trailingIcon: root.previewOpen ? "check" : ""
+                value: "preview"
+            },
+            MenuItem {
+                icon: "tune"
+                text: qsTr("Manage Places & Devices…")
+                value: "places"
+            },
+            MenuItem {
+                icon: "settings"
+                text: qsTr("Preferences…")
+                value: "preferences"
+            }
+        ]
+    }
     function openDeepSearch() {
         isEditingPath = false;
         showSuggestions = false;

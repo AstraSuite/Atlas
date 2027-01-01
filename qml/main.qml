@@ -204,6 +204,7 @@ ApplicationWindow {
                     NavigationBar {
                         id: navBar
                         Layout.fillWidth: true
+                        previewOpen: previewPanel.expanded
                         z: (navBar.isEditingPath && navBar.showSuggestions) ? 500 : 10
                         activeTab: TabManager.currentTab
 
@@ -225,6 +226,10 @@ ApplicationWindow {
 
                         onPreferencesRequested: {
                             preferencesModal.expanded = true;
+                        }
+
+                        onManagePlacesRequested: {
+                            placesManageModal.expanded = true;
                         }
 
                         onCreateNewFolder: {
