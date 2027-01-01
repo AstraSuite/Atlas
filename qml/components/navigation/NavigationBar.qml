@@ -15,6 +15,10 @@ StyledRect {
     property var pathSuggestions: []
     property int selectedSuggestionIndex: -1
     property bool showSuggestions: false
+    // The subfolder search, typed in the address bar. The footer field only
+    // filters the open folder.
+    property bool isDeepSearching: false
+    property string deepQuery: ""
     // The location pill's height, for the tab track under it.
     readonly property real locationHeight: location.implicitHeight
 
@@ -192,8 +196,8 @@ StyledRect {
 
             radius: Tokens.rounding.full
             color: Colours.tPalette.m3surfaceContainerHigh
-            border.color: root.isEditingPath ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3primary, 0)
-            border.width: root.isEditingPath ? 1.5 : 0
+            border.color: root.isEditingPath || root.isDeepSearching ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3primary, 0)
+            border.width: root.isEditingPath || root.isDeepSearching ? 1.5 : 0
 
             // Path segments, drawn as caelestia-shell's HeaderBar draws them:
             // a ButtonRow of round TextButtons, the current folder filled.
@@ -205,7 +209,7 @@ StyledRect {
 
                 anchors.fill: parent
                 anchors.margins: Tokens.padding.extraSmall
-                anchors.rightMargin: Tokens.padding.extraSmall + editButton.width + Tokens.spacing.extraSmall
+                anchors.rightMargin: Tokens.padding.extraSmall + barButtons.width + Tokens.spacing.extraSmall
                 implicitHeight: pathComponents.implicitHeight
                 clip: pathComponents.width > width
 
@@ -218,8 +222,8 @@ StyledRect {
                 width: Math.max(parent.width, implicitWidth)
                 // Hidden by opacity, not visibility: an invisible ButtonRow
                 // measures no height and the pill would collapse.
-                opacity: root.isEditingPath ? 0 : 1
-                enabled: !root.isEditingPath
+                opacity: root.isEditingPath || root.isDeepSearching ? 0 : 1
+                enabled: !root.isEditingPath && !root.isDeepSearching
 
                 spacing: Tokens.spacing.extraSmall
 
@@ -336,34 +340,123 @@ StyledRect {
             }
             }
 
-            // Edit button (B): opens the editor; while editing it confirms.
-            IconButton {
-                id: editButton
+            // Search subfolders, then edit the path (B). While editing, the
+            // edit button confirms; while searching, the search button closes.
+            Row {
+                id: barButtons
 
                 anchors.right: parent.right
                 anchors.rightMargin: Tokens.padding.extraSmall
                 anchors.verticalCenter: parent.verticalCenter
-                implicitHeight: {
-                    const h = location.height - Tokens.padding.extraSmall * 2;
-                    return h - (h % 2);
+                spacing: Tokens.spacing.extraSmall
+
+                IconButton {
+                    id: searchButton
+
+                    visible: !root.isEditingPath
+                    implicitHeight: editButton.implicitHeight
+
+                    type: root.isDeepSearching ? IconButton.Filled : IconButton.Text
+                    isRound: true
+                    icon: root.isDeepSearching ? "close" : "search"
+                    font: Tokens.font.icon.small
+                    onClicked: root.isDeepSearching ? root.closeDeepSearch() : root.openDeepSearch()
+
+                    StyledToolTip {
+                        text: root.isDeepSearching ? qsTr("Close search (Esc)") : qsTr("Search subfolders (%1)").arg((ShortcutManager.bindings["nav.searchSubfolders"] || [])[0] || "")
+                        visible: searchButton.hovered
+                    }
                 }
 
-                type: root.isEditingPath ? IconButton.Filled : IconButton.Text
-                isRound: true
-                icon: root.isEditingPath ? "check" : "edit"
-                font: Tokens.font.icon.small
-                onClicked: root.isEditingPath ? root.commitPath() : root.openAddressEdit()
+                IconButton {
+                    id: editButton
 
-                StyledToolTip {
-                    text: root.isEditingPath ? qsTr("Go to location (Enter)") : qsTr("Edit path (%1)").arg(addressHint.keys)
-                    visible: editButton.hovered
+                    visible: !root.isDeepSearching
+                    implicitHeight: {
+                        const h = location.height - Tokens.padding.extraSmall * 2;
+                        return h - (h % 2);
+                    }
+
+                    type: root.isEditingPath ? IconButton.Filled : IconButton.Text
+                    isRound: true
+                    icon: root.isEditingPath ? "check" : "edit"
+                    font: Tokens.font.icon.small
+                    onClicked: root.isEditingPath ? root.commitPath() : root.openAddressEdit()
+
+                    StyledToolTip {
+                        text: root.isEditingPath ? qsTr("Go to location (Enter)") : qsTr("Edit path (%1)").arg(addressHint.keys)
+                        visible: editButton.hovered
+                    }
                 }
             }
+
+            // Subfolder search field
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Tokens.padding.medium
+                anchors.rightMargin: Tokens.padding.extraSmall + barButtons.width + Tokens.spacing.small
+                visible: root.isDeepSearching
+                spacing: Tokens.spacing.small
+
+                MaterialIcon {
+                    text: "search"
+                    color: Colours.palette.m3primary
+                    fontStyle: Tokens.font.icon.small
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    TextInput {
+                        id: deepInput
+
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Colours.palette.m3onSurface
+                        selectionColor: Colours.palette.m3primaryContainer
+                        selectedTextColor: Colours.palette.m3onPrimaryContainer
+                        font: Tokens.font.body.small
+                        selectByMouse: true
+                        cursorVisible: activeFocus
+                        clip: true
+
+                        // Each change restarts the search, so wait for a pause.
+                        onTextChanged: deepDelay.restart()
+
+                        Keys.onReturnPressed: root.deepSelectFirst()
+                        Keys.onEnterPressed: root.deepSelectFirst()
+                        Keys.onDownPressed: if (typeof splitContainer !== "undefined" && splitContainer) splitContainer.stepSelection(1)
+                        Keys.onUpPressed: if (typeof splitContainer !== "undefined" && splitContainer) splitContainer.stepSelection(-1)
+                        Keys.onEscapePressed: root.closeDeepSearch()
+
+                        Timer {
+                            id: deepDelay
+
+                            interval: 250
+                            onTriggered: root.deepQuery = deepInput.text.trim()
+                        }
+                    }
+
+                    StyledText {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: deepInput.text.length === 0
+                        text: qsTr("Search %1 and its subfolders").arg(root.crumbs.length > 0 ? root.crumbs[root.crumbs.length - 1].name : qsTr("this folder"))
+                        color: Colours.palette.m3outline
+                        font: deepInput.font
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
             // Editable Address Bar
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: Tokens.padding.medium
-                anchors.rightMargin: Tokens.padding.extraSmall + editButton.width + Tokens.spacing.small
+                anchors.rightMargin: Tokens.padding.extraSmall + barButtons.width + Tokens.spacing.small
                 visible: root.isEditingPath
                 spacing: Tokens.spacing.small
 
@@ -663,6 +756,50 @@ StyledRect {
             disabled: false
             onClicked: root.preferencesRequested()
         }    }
+    function openDeepSearch() {
+        isEditingPath = false;
+        showSuggestions = false;
+        isDeepSearching = true;
+        deepInput.forceActiveFocus();
+        deepInput.selectAll();
+    }
+
+    function closeDeepSearch() {
+        deepDelay.stop();
+        deepInput.text = "";
+        deepQuery = "";
+        isDeepSearching = false;
+        focusResultsView();
+    }
+
+    function deepSelectFirst() {
+        deepDelay.stop();
+        deepQuery = deepInput.text.trim();
+        if (typeof splitContainer !== "undefined" && splitContainer)
+            splitContainer.selectFirstResult();
+    }
+
+    // The search belongs to the folder it was started in.
+    Connections {
+        target: root.activeTab
+        function onCurrentPathChanged() {
+            if (root.isDeepSearching)
+                root.closeDeepSearch();
+        }
+        function onSplitPathChanged() {
+            if (root.isDeepSearching)
+                root.closeDeepSearch();
+        }
+    }
+
+    Connections {
+        target: TabManager
+        function onCurrentIndexChanged() {
+            if (root.isDeepSearching)
+                root.closeDeepSearch();
+        }
+    }
+
     function cancelAddressEdit() {
         showSuggestions = false;
         isEditingPath = false;
@@ -670,6 +807,8 @@ StyledRect {
     }
 
     function openAddressEdit() {
+        if (isDeepSearching)
+            closeDeepSearch();
         isEditingPath = true;
         pathInput.forceActiveFocus();
         pathInput.selectAll();

@@ -10,6 +10,7 @@ StyledRect {
     required property var activeTab
     property real zoomSize: 80
     property string searchQuery: ""
+    property bool searchSubfolders: false
     readonly property bool isSplit: activeTab && activeTab.isSplit
     readonly property int activePane: activeTab ? activeTab.activePane : 0
     property real splitRatio: 0.5
@@ -170,6 +171,7 @@ StyledRect {
                 id: mainModel
                 path: root.activeTab ? root.activeTab.currentPath : ""
                 searchQuery: (root.isSplit && root.activePane === 1) ? "" : root.searchQuery
+                searchSubfolders: root.searchSubfolders
                 showHidden: AppController.showHidden
                 caseSensitiveSort: AppController.caseSensitiveSort
                 showDirsFirst: AppController.showDirsFirst
@@ -295,6 +297,7 @@ StyledRect {
                 id: splitModel
                 path: (root.activeTab && root.activeTab.splitPath) ? root.activeTab.splitPath : ""
                 searchQuery: (root.isSplit && root.activePane === 1) ? root.searchQuery : ""
+                searchSubfolders: root.searchSubfolders
                 showHidden: AppController.showHidden
                 caseSensitiveSort: AppController.caseSensitiveSort
                 showDirsFirst: AppController.showDirsFirst

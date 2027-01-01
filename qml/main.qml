@@ -280,7 +280,9 @@ ApplicationWindow {
                         Layout.fillHeight: true
                         activeTab: TabManager.currentTab
                         zoomSize: statusBar.zoomLevel
-                        searchQuery: footerSearch.text
+                        // The address bar's subfolder search wins over the footer filter.
+                        searchQuery: navBar.deepQuery.length > 0 ? navBar.deepQuery : footerSearch.text
+                        searchSubfolders: navBar.deepQuery.length > 0
 
                         onItemContextMenu: (item, x, y) => {
                             contextMenu.targetItem = item;
@@ -993,6 +995,11 @@ ApplicationWindow {
         AppShortcut {
             actionId: "nav.search"
             onActivated: footerSearch.open("")
+        }
+
+        AppShortcut {
+            actionId: "nav.searchSubfolders"
+            onActivated: navBar.openDeepSearch()
         }
 
         AppShortcut {
