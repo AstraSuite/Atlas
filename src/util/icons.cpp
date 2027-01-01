@@ -1,6 +1,11 @@
 #include "icons.hpp"
 
+#include <KFileItem>
+#include <QDir>
+#include <QFileInfo>
+#include <QHash>
 #include <QIcon>
+#include <QStandardPaths>
 #include <QStringList>
 
 namespace atlas::icons {
@@ -21,17 +26,68 @@ QString forName(const QString& name, const QString& fallback) {
     return url(fallback.isEmpty() ? name : fallback);
 }
 
-QString forFile(const QString& name, bool isDir, const QString& mimeType) {
-    if (isDir) {
-        static const QStringList special = { QStringLiteral("Desktop"), QStringLiteral("Documents"), QStringLiteral("Downloads"),
-            QStringLiteral("Music"), QStringLiteral("Pictures"), QStringLiteral("Public"), QStringLiteral("Templates"), QStringLiteral("Videos") };
-        if (special.contains(name)) {
-            const QString icon = QStringLiteral("folder-") + name.toLower();
-            if (QIcon::hasThemeIcon(icon))
-                return url(icon);
+namespace {
+
+// caelestia-shell's folder icons for places the XDG user dirs don't cover
+// (components/filedialog/FolderContents.qml, locToIcon), by real path.
+const QHash<QString, QString>& wellKnownFolders() {
+    static const QHash<QString, QString> table = [] {
+        const QString home = QDir::homePath();
+        const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+        return QHash<QString, QString> {
+            { home + QStringLiteral("/Games"), QStringLiteral("folder-games") },
+            { home + QStringLiteral("/.steam"), QStringLiteral("folder-steam") },
+            { data + QStringLiteral("/Steam"), QStringLiteral("folder-steam") },
+            { home + QStringLiteral("/.wine"), QStringLiteral("folder-wine") },
+            { home + QStringLiteral("/VirtualBox VMs"), QStringLiteral("folder-vbox") },
+            { home + QStringLiteral("/vmware"), QStringLiteral("folder-vmware") },
+            { home + QStringLiteral("/Dropbox"), QStringLiteral("folder-dropbox") },
+            { home + QStringLiteral("/Nextcloud"), QStringLiteral("folder-nextcloud") },
+            { home + QStringLiteral("/OneDrive"), QStringLiteral("folder-onedrive") },
+            { home + QStringLiteral("/MEGA"), QStringLiteral("folder-mega") },
+            { home + QStringLiteral("/Sync"), QStringLiteral("folder-syncthing") },
+        };
+    }();
+    return table;
+}
+
+bool isGeneric(const QString& name) {
+    return name.isEmpty() || name == QLatin1String("folder") || name == QLatin1String("inode-directory");
+}
+
+} // namespace
+
+QString forItem(const KFileItem& item) {
+    const QString name = item.iconName();
+    if (!item.isDir()) {
+        // Desktop entries carry their own Icon=; everything else goes by type.
+        if (item.mimetype() == QLatin1String("application/x-desktop") && !name.isEmpty()) {
+            if (QFileInfo(name).isAbsolute())
+                return url(name);
+            return forName(name, QStringLiteral("application-x-desktop"));
         }
-        return url(QStringLiteral("inode-directory"));
+        return forFile(item.name(), false, item.mimetype());
     }
+
+    // A .directory Icon= may name a file instead of a theme icon.
+    if (QFileInfo(name).isAbsolute() && QFileInfo::exists(name))
+        return url(name);
+    if (!isGeneric(name) && QIcon::hasThemeIcon(name))
+        return url(name);
+
+    const QString path = item.localPath();
+    if (const auto it = wellKnownFolders().constFind(path); it != wellKnownFolders().constEnd() && QIcon::hasThemeIcon(*it))
+        return url(*it);
+    if (item.name() == QLatin1String(".git") && QIcon::hasThemeIcon(QStringLiteral("folder-git")))
+        return url(QStringLiteral("folder-git"));
+    if (item.name() == QLatin1String(".github") && QIcon::hasThemeIcon(QStringLiteral("folder-github")))
+        return url(QStringLiteral("folder-github"));
+    return url(QStringLiteral("inode-directory"));
+}
+
+QString forFile(const QString& name, bool isDir, const QString& mimeType) {
+    if (isDir)
+        return url(QStringLiteral("inode-directory"));
     const QString lower = name.toLower();
     if (lower.endsWith(QLatin1String(".bak")) || name.endsWith(QLatin1Char('~')) || lower.endsWith(QLatin1String(".backup"))
         || lower.endsWith(QLatin1String(".old"))) {

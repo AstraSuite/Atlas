@@ -1,5 +1,7 @@
 #include "filesystementry.hpp"
 
+#include "util/icons.hpp"
+
 #include "util/format.hpp"
 
 #include <KIO/UDSEntry>
@@ -108,6 +110,10 @@ void FileSystemEntry::setTreeState(int depth, bool expanded) {
     m_depth = depth;
     m_expanded = expanded;
     Q_EMIT treeChanged();
+}
+
+QString FileSystemEntry::iconSource() const {
+    return icons::forItem(m_item);
 }
 
 } // namespace atlas

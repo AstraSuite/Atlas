@@ -33,6 +33,8 @@ class FileSystemEntry : public QObject {
     Q_PROPERTY(QString mimeType READ mimeType NOTIFY entryChanged)
     Q_PROPERTY(QString mimeDescription READ mimeDescription NOTIFY entryChanged)
     Q_PROPERTY(QString iconName READ iconName NOTIFY entryChanged)
+    // image://icon URL for the entry, by the freedesktop convention (icons::forItem).
+    Q_PROPERTY(QString iconSource READ iconSource NOTIFY entryChanged)
     Q_PROPERTY(QDateTime lastModified READ lastModified NOTIFY entryChanged)
     Q_PROPERTY(QString formattedDate READ formattedDate NOTIFY entryChanged)
     Q_PROPERTY(QString permissions READ permissions NOTIFY entryChanged)
@@ -74,6 +76,7 @@ public:
     [[nodiscard]] QString mimeType() const { return m_mimeType; }
     [[nodiscard]] QString mimeDescription() const { return m_item.mimeComment(); }
     [[nodiscard]] QString iconName() const { return m_item.iconName(); }
+    [[nodiscard]] QString iconSource() const;
     [[nodiscard]] QDateTime lastModified() const { return m_item.time(KFileItem::ModificationTime); }
     [[nodiscard]] QString formattedDate() const;
     [[nodiscard]] QString permissions() const;
