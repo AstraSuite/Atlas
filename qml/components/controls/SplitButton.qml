@@ -19,6 +19,7 @@ Row {
     property string fallbackIcon
     property string fallbackText
     property real minLeftWidth
+    property bool menuOnTop
 
     property alias menuItems: menu.items
     property alias active: menu.active
@@ -191,6 +192,8 @@ Row {
         id: menu
 
         attachTo: Colours.tty ? ttyBtn : expandBtn
-        marginY: Tokens.spacing.small
+        attachSideY: root.menuOnTop ? Menu.Top : Menu.Bottom
+        thisSideY: root.menuOnTop ? Menu.Bottom : Menu.Top
+        marginY: Tokens.spacing.small * (root.menuOnTop ? -1 : 1)
     }
 }
