@@ -25,6 +25,9 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <KIO/Paste>
+#include <KUrlMimeData>
+
 namespace atlas::native {
 
 void preApplicationSetup() {
@@ -216,9 +219,10 @@ void clipboardSetFiles(const QStringList& paths, bool cut) {
     for (const QString& path : paths)
         urls.append(paths::toUrl(path));
 
+    // Written the way Dolphin writes it: KDE URLs plus the cut flag.
     auto* mimeData = new QMimeData();
-    mimeData->setUrls(urls);
-    mimeData->setData(QStringLiteral("application/x-kde-cutselection"), cut ? QByteArrayLiteral("1") : QByteArrayLiteral("0"));
+    KUrlMimeData::setUrls(urls, urls, mimeData);
+    KIO::setClipboardDataCut(mimeData, cut);
     QGuiApplication::clipboard()->setMimeData(mimeData);
 }
 
@@ -233,10 +237,12 @@ ClipboardState clipboardRead() {
     if (!mimeData)
         return state;
 
-    if (mimeData->hasFormat(QStringLiteral("text/uri-list"))) {
-        const QByteArray cutSelection = mimeData->data(QStringLiteral("application/x-kde-cutselection"));
-        state.cut = !cutSelection.isEmpty() && cutSelection.at(0) == '1';
-        for (const QUrl& url : mimeData->urls())
+    // KUrlMimeData also understands KDE's own URL formats and portal
+    // transfers from sandboxed apps.
+    const QList<QUrl> urls = KUrlMimeData::urlsFromMimeData(mimeData);
+    if (!urls.isEmpty()) {
+        state.cut = KIO::isClipboardDataCut(mimeData);
+        for (const QUrl& url : urls)
             state.files.append(paths::fromUrl(url));
     }
 
@@ -370,7 +376,7 @@ void startNativeDrag(const QStringList& paths, int cardWidth, int cardHeight, in
     for (const QString& path : paths)
         urls.append(paths::toUrl(path));
     auto* mimeData = new QMimeData();
-    mimeData->setUrls(urls);
+    KUrlMimeData::setUrls(urls, urls, mimeData);
     mimeData->setText(paths.join("\n"));
 
     const int cardW = cardWidth > 0 ? cardWidth : 140;
