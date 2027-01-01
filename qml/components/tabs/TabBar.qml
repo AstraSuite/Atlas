@@ -11,7 +11,11 @@ StyledRect {
 
     readonly property bool hasSplit: TabManager.currentTab ? TabManager.currentTab.isSplit : false
     readonly property bool shouldShow: TabManager.count > 1 || hasSplit
-    implicitHeight: shouldShow ? 40 : 0
+    // Under the address bar: the track is as tall as it, with the gap the
+    // address bar keeps in its own row (48 - 30) / 2 below, so the space
+    // above and below the track match.
+    readonly property int rowGap: 9
+    implicitHeight: shouldShow ? (Colours.tty ? 40 : 30 + rowGap) : 0
     visible: implicitHeight > 0
     clip: true
     color: "transparent"
@@ -28,8 +32,8 @@ StyledRect {
         anchors.fill: parent
         anchors.leftMargin: 8
         anchors.rightMargin: 8
-        anchors.topMargin: Colours.tty ? 4 : Tokens.padding.extraSmall
-        anchors.bottomMargin: 0
+        anchors.topMargin: Colours.tty ? 4 : 0
+        anchors.bottomMargin: Colours.tty ? 0 : root.rowGap
         contentWidth: tabsRow.implicitWidth + 40
         contentHeight: height
         flickableDirection: Flickable.HorizontalFlick
@@ -40,321 +44,366 @@ StyledRect {
             id: tabsRow
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            spacing: Colours.tty ? -6 : Tokens.spacing.extraSmall
+            spacing: Tokens.spacing.small
 
-            Repeater {
-                id: tabRepeater
-                model: TabManager
+            // Concept C: the tabs are one segmented track, drawn like
+            // caelestia's breadcrumbs: connected segments with small inner
+            // corners, the current one a fully round primaryContainer pill.
+            StyledRect {
+                id: track
 
-                delegate: Item {
-                    id: tabItem
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: tabsInner.implicitWidth + trackPad * 2
+                implicitHeight: parent.height
+                readonly property real trackPad: Colours.tty ? 0 : Tokens.padding.extraSmall / 2 + 1
 
-                    required property int index
-                    required property string title
-                    required property string path
-                    required property bool isSplit
-                    required property string splitTitle
-                    required property string splitPath
-                    required property int activePane
-                    readonly property bool selected: TabManager.currentIndex === index
+                radius: Tokens.rounding.full
+                color: Colours.tty ? "transparent" : Colours.tPalette.m3surfaceContainerHigh
 
-                    implicitWidth: isSplit ? Math.min(360, Math.max(240, tabContent.implicitWidth + 50)) : Math.min(220, Math.max(120, tabContent.implicitWidth + 44))
-                    anchors.top: parent ? parent.top : undefined
-                    anchors.bottom: parent ? parent.bottom : undefined
-                    z: tabDragArea.pressed ? 50 : (selected ? 10 : 1)
+                Row {
+                    id: tabsInner
+
+                    x: track.trackPad
+                    y: track.trackPad
+                    height: track.height - track.trackPad * 2
+                    spacing: Colours.tty ? -6 : Tokens.spacing.extraSmall / 2 + 1
+
+                    Repeater {
+                        id: tabRepeater
+                        model: TabManager
+
+                        delegate: Item {
+                            id: tabItem
+
+                            required property int index
+                            required property string title
+                            required property string path
+                            required property bool isSplit
+                            required property string splitTitle
+                            required property string splitPath
+                            required property int activePane
+                            readonly property bool selected: TabManager.currentIndex === index
+
+                            implicitWidth: isSplit ? Math.min(360, Math.max(240, tabContent.implicitWidth + 50)) : Math.min(220, Math.max(120, tabContent.implicitWidth + 44))
+                            anchors.top: parent ? parent.top : undefined
+                            anchors.bottom: parent ? parent.bottom : undefined
+                            z: tabDragArea.pressed ? 50 : (selected ? 10 : 1)
 
 
-                    // TTY's active tab: a square cell underlined in the accent
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        visible: tabItem.selected && Colours.tty
-                        color: Colours.palette.m3surfaceContainerHighest
+                            // TTY's active tab: a square cell underlined in the accent
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                visible: tabItem.selected && Colours.tty
+                                color: Colours.palette.m3surfaceContainerHighest
 
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            height: 2
-                            color: Colours.palette.m3primary
-                        }
-                    }
-
-                    // caelestia's selection pill, as the sidebar's places use:
-                    // it sits on the window frame the way kiite's title chip
-                    // sits on its titlebar.
-                    StyledRect {
-                        anchors.fill: parent
-                        anchors.topMargin: Tokens.padding.extraSmall
-                        anchors.bottomMargin: Tokens.padding.extraSmall
-                        visible: !Colours.tty
-                        radius: Tokens.rounding.full
-                        color: {
-                            if (tabDropArea.containsDrag)
-                                return Colours.palette.m3primaryContainer;
-                            if (tabItem.selected)
-                                return Colours.palette.m3secondaryContainer;
-                            if (tabDragArea.containsMouse)
-                                return Colours.tPalette.m3surfaceContainerHigh;
-                            return Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0);
-                        }
-                    }
-
-                    // Drag & Click MouseArea for Tab selection & reordering
-                    MouseArea {
-                        id: tabDragArea
-                        anchors.fill: parent
-                        z: 1
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.PointingHandCursor
-
-                        drag.target: tabItem
-                        drag.axis: Drag.XAxis
-
-                        property real startX: 0
-                        property bool dragging: false
-
-                        onPressed: mouse => {
-                            if (mouse.button === Qt.LeftButton) {
-                                TabManager.currentIndex = tabItem.index;
-                                if (tabItem.isSplit && TabManager.currentTab) {
-                                    let half = tabItem.width / 2;
-                                    TabManager.currentTab.activePane = (mouse.x > half) ? 1 : 0;
+                                Rectangle {
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    height: 2
+                                    color: Colours.palette.m3primary
                                 }
-                                startX = tabItem.x;
-                                dragging = false;
                             }
-                        }
 
-                        onPositionChanged: mouse => {
-                            if (pressed && Math.abs(tabItem.x - startX) > 15) {
-                                dragging = true;
-                            }
-                        }
+                            // A segment of the track: round at the track's ends and
+                        // when current, small corners where it meets its
+                        // neighbours.
+                        StyledRect {
+                            id: segment
 
-                        onReleased: mouse => {
-                            if (mouse.button === Qt.RightButton) {
-                                let globalPos = mapToItem(null, mouse.x, mouse.y);
-                                root.tabContextMenuRequested(tabItem.index, globalPos.x, globalPos.y);
-                                return;
+                            readonly property real inner: Tokens.rounding.extraSmall
+                            readonly property real full: height / 2
+                            readonly property bool first: tabItem.index === 0
+                            readonly property bool last: tabItem.index === TabManager.count - 1
+                            property real leftRadius: tabItem.selected || first ? full : inner
+                            property real rightRadius: tabItem.selected || last ? full : inner
+
+                            anchors.fill: parent
+                            visible: !Colours.tty
+                            topLeftRadius: leftRadius
+                            bottomLeftRadius: leftRadius
+                            topRightRadius: rightRadius
+                            bottomRightRadius: rightRadius
+                            color: {
+                                if (tabDropArea.containsDrag)
+                                    return Colours.palette.m3tertiaryContainer;
+                                if (tabItem.selected)
+                                    return Colours.palette.m3primaryContainer;
+                                if (tabDragArea.containsMouse)
+                                    return Colours.tPalette.m3surfaceContainerHighest;
+                                return Qt.alpha(Colours.tPalette.m3surfaceContainerHighest, 0);
                             }
-                            if (mouse.button === Qt.MiddleButton) {
-                                TabManager.closeTab(tabItem.index);
-                                return;
-                            }
-                            if (dragging) {
-                                let totalItemW = tabItem.width + tabsRow.spacing;
-                                let shift = tabItem.x - startX;
-                                let deltaIdx = Math.round(shift / totalItemW);
-                                let newIdx = Math.max(0, Math.min(TabManager.count - 1, tabItem.index + deltaIdx));
-                                if (newIdx !== tabItem.index) {
-                                    TabManager.moveTab(tabItem.index, newIdx);
+
+                            Behavior on leftRadius {
+                                Anim {
+                                    type: Anim.FastSpatial
                                 }
-                                tabItem.x = 0;
-                                dragging = false;
                             }
-                        }
-                    }
-
-                    // Drag & Drop Target: Drops Files into the Tab's Directory, Opens Tab After Hover Delay
-                    DropArea {
-                        id: tabDropArea
-                        anchors.fill: parent
-                        z: 2
-
-                        onEntered: tabOpenTimer.restart()
-                        onExited: tabOpenTimer.stop()
-
-                        onDropped: drop => {
-                            tabOpenTimer.stop();
-                            if (!drop.hasUrls) return;
-                            let urls = [];
-                            for (let i = 0; i < drop.urls.length; ++i) {
-                                urls.push(FileUtils.toLocalFile(drop.urls[i]));
-                            }
-                            // Left half of a joined split tab targets primary pane, right half secondary
-                            let destDir = (tabItem.isSplit && drop.x > tabItem.width / 2) ? tabItem.splitPath : tabItem.path;
-                            let filtered = urls.filter(u => u !== destDir);
-                            if (filtered.length === 0 || !destDir) return;
-
-                            // QML DropEvent does not expose modifiers, query them from the window system
-                            let mods = FileUtils.queryKeyboardModifiers();
-                            if (mods & Qt.ShiftModifier && mods & Qt.ControlModifier) {
-                                for (let i = 0; i < filtered.length; ++i) {
-                                    let name = filtered[i].substring(filtered[i].lastIndexOf('/') + 1);
-                                    FileOperations.createSymlink(filtered[i], destDir + "/" + name);
+                            Behavior on rightRadius {
+                                Anim {
+                                    type: Anim.FastSpatial
                                 }
-                            } else if (mods & Qt.ShiftModifier) {
-                                FileOperations.moveFiles(filtered, destDir);
-                            } else if (mods & Qt.ControlModifier) {
-                                FileOperations.copyFiles(filtered, destDir);
-                            } else {
-                                let globalPos = mapToItem(null, drop.x, drop.y);
-                                root.filesDropped(filtered, destDir, globalPos.x, globalPos.y);
                             }
-                            drop.accept();
                         }
-                    }
 
-                    // Hover-to-Open: Switches to the Tab When a Drag Hovers Over It
-                    Timer {
-                        id: tabOpenTimer
-                        interval: 1000
-                        onTriggered: TabManager.currentIndex = tabItem.index
-                    }
+                            // Drag & Click MouseArea for Tab selection & reordering
+                            MouseArea {
+                                id: tabDragArea
+                                anchors.fill: parent
+                                z: 1
+                                hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 
-                    // Single vs Joined Split Tab Content
-                    RowLayout {
-                        id: tabContent
-                        anchors.fill: parent
-                        anchors.leftMargin: Colours.tty ? 18 : Tokens.padding.large
-                        anchors.rightMargin: Colours.tty ? 14 : Tokens.padding.small
-                        spacing: 6
-                        z: 10
+                                drag.target: tabItem
+                                drag.axis: Drag.XAxis
 
-                        // Primary Pane
-                        RowLayout {
-                            id: primaryPaneLayout
-                            Layout.fillWidth: true
-                            spacing: 4
+                                property real startX: 0
+                                property bool dragging: false
 
-                            MaterialIcon {
-                                text: "folder"
-                                fill: tabItem.selected && (!tabItem.isSplit || tabItem.activePane === 0) ? 1 : 0
-                                color: tabItem.selected
-                                    ? (tabItem.isSplit && tabItem.activePane === 1 ? Colours.palette.m3onSurfaceVariant : (Colours.tty ? Colours.palette.m3primary : Colours.palette.m3onSecondaryContainer))
-                                    : Colours.palette.m3onSurfaceVariant
-                                fontStyle: Tokens.font.icon.small
-                            }
-
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: tabItem.title
-                                color: tabItem.selected
-                                    ? (tabItem.isSplit && tabItem.activePane === 1 ? Colours.palette.m3onSurfaceVariant : (Colours.tty ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer))
-                                    : Colours.palette.m3onSurfaceVariant
-                                font: tabItem.selected && (!tabItem.isSplit || tabItem.activePane === 0)
-                                    ? Tokens.font.body.builders.small.weight(Font.DemiBold).build()
-                                    : Tokens.font.body.small
-                                elide: Text.ElideRight
-                            }
-
-                            // Close Left / Main Pane Button
-                            Item {
-                                implicitWidth: 20
-                                implicitHeight: 20
-                                visible: tabItem.isSplit || TabManager.count > 1
-                                z: 20
-
-                                StyledRect {
-                                    anchors.fill: parent
-                                    radius: Tokens.rounding.full
-                                    color: closeHover1.containsMouse ? (tabItem.selected ? Qt.alpha(Colours.palette.m3onSecondaryContainer, 0.12) : Colours.tPalette.m3surfaceContainerHighest) : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
-
-                                    MaterialIcon {
-                                        anchors.centerIn: parent
-                                        text: "close"
-                                        fontStyle: Tokens.font.icon.small
-                                        color: closeHover1.containsMouse ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+                                onPressed: mouse => {
+                                    if (mouse.button === Qt.LeftButton) {
+                                        TabManager.currentIndex = tabItem.index;
+                                        if (tabItem.isSplit && TabManager.currentTab) {
+                                            let half = tabItem.width / 2;
+                                            TabManager.currentTab.activePane = (mouse.x > half) ? 1 : 0;
+                                        }
+                                        startX = tabItem.x;
+                                        dragging = false;
                                     }
                                 }
 
-                                MouseArea {
-                                    id: closeHover1
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    preventStealing: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: mouse => {
-                                        mouse.accepted = true;
-                                        if (tabItem.isSplit) {
-                                            TabManager.closeSplitPane(tabItem.index, 0);
-                                        } else {
-                                            TabManager.closeTab(tabItem.index);
+                                onPositionChanged: mouse => {
+                                    if (pressed && Math.abs(tabItem.x - startX) > 15) {
+                                        dragging = true;
+                                    }
+                                }
+
+                                onReleased: mouse => {
+                                    if (mouse.button === Qt.RightButton) {
+                                        let globalPos = mapToItem(null, mouse.x, mouse.y);
+                                        root.tabContextMenuRequested(tabItem.index, globalPos.x, globalPos.y);
+                                        return;
+                                    }
+                                    if (mouse.button === Qt.MiddleButton) {
+                                        TabManager.closeTab(tabItem.index);
+                                        return;
+                                    }
+                                    if (dragging) {
+                                        let totalItemW = tabItem.width + tabsInner.spacing;
+                                        let shift = tabItem.x - startX;
+                                        let deltaIdx = Math.round(shift / totalItemW);
+                                        let newIdx = Math.max(0, Math.min(TabManager.count - 1, tabItem.index + deltaIdx));
+                                        if (newIdx !== tabItem.index) {
+                                            TabManager.moveTab(tabItem.index, newIdx);
+                                        }
+                                        tabItem.x = 0;
+                                        dragging = false;
+                                    }
+                                }
+                            }
+
+                            // Drag & Drop Target: Drops Files into the Tab's Directory, Opens Tab After Hover Delay
+                            DropArea {
+                                id: tabDropArea
+                                anchors.fill: parent
+                                z: 2
+
+                                onEntered: tabOpenTimer.restart()
+                                onExited: tabOpenTimer.stop()
+
+                                onDropped: drop => {
+                                    tabOpenTimer.stop();
+                                    if (!drop.hasUrls) return;
+                                    let urls = [];
+                                    for (let i = 0; i < drop.urls.length; ++i) {
+                                        urls.push(FileUtils.toLocalFile(drop.urls[i]));
+                                    }
+                                    // Left half of a joined split tab targets primary pane, right half secondary
+                                    let destDir = (tabItem.isSplit && drop.x > tabItem.width / 2) ? tabItem.splitPath : tabItem.path;
+                                    let filtered = urls.filter(u => u !== destDir);
+                                    if (filtered.length === 0 || !destDir) return;
+
+                                    // QML DropEvent does not expose modifiers, query them from the window system
+                                    let mods = FileUtils.queryKeyboardModifiers();
+                                    if (mods & Qt.ShiftModifier && mods & Qt.ControlModifier) {
+                                        for (let i = 0; i < filtered.length; ++i) {
+                                            let name = filtered[i].substring(filtered[i].lastIndexOf('/') + 1);
+                                            FileOperations.createSymlink(filtered[i], destDir + "/" + name);
+                                        }
+                                    } else if (mods & Qt.ShiftModifier) {
+                                        FileOperations.moveFiles(filtered, destDir);
+                                    } else if (mods & Qt.ControlModifier) {
+                                        FileOperations.copyFiles(filtered, destDir);
+                                    } else {
+                                        let globalPos = mapToItem(null, drop.x, drop.y);
+                                        root.filesDropped(filtered, destDir, globalPos.x, globalPos.y);
+                                    }
+                                    drop.accept();
+                                }
+                            }
+
+                            // Hover-to-Open: Switches to the Tab When a Drag Hovers Over It
+                            Timer {
+                                id: tabOpenTimer
+                                interval: 1000
+                                onTriggered: TabManager.currentIndex = tabItem.index
+                            }
+
+                            // Single vs Joined Split Tab Content
+                            RowLayout {
+                                id: tabContent
+                                anchors.fill: parent
+                                anchors.leftMargin: Colours.tty ? 18 : Tokens.padding.large
+                                anchors.rightMargin: Colours.tty ? 14 : Tokens.padding.small
+                                spacing: 6
+                                z: 10
+
+                                // Primary Pane
+                                RowLayout {
+                                    id: primaryPaneLayout
+                                    Layout.fillWidth: true
+                                    spacing: 4
+
+                                    MaterialIcon {
+                                        text: "folder"
+                                        fill: tabItem.selected && (!tabItem.isSplit || tabItem.activePane === 0) ? 1 : 0
+                                        color: tabItem.selected
+                                            ? (tabItem.isSplit && tabItem.activePane === 1 ? Colours.palette.m3onSurfaceVariant : (Colours.tty ? Colours.palette.m3primary : Colours.palette.m3onPrimaryContainer))
+                                            : Colours.palette.m3onSurfaceVariant
+                                        fontStyle: Tokens.font.icon.small
+                                    }
+
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        text: tabItem.title
+                                        color: tabItem.selected
+                                            ? (tabItem.isSplit && tabItem.activePane === 1 ? Colours.palette.m3onSurfaceVariant : (Colours.tty ? Colours.palette.m3onSurface : Colours.palette.m3onPrimaryContainer))
+                                            : Colours.palette.m3onSurfaceVariant
+                                        font: tabItem.selected && (!tabItem.isSplit || tabItem.activePane === 0)
+                                            ? Tokens.font.body.builders.small.weight(Font.DemiBold).build()
+                                            : Tokens.font.body.small
+                                        elide: Text.ElideRight
+                                    }
+
+                                    // Close Left / Main Pane Button
+                                    Item {
+                                        implicitWidth: 20
+                                        implicitHeight: 20
+                                        visible: tabItem.isSplit || TabManager.count > 1
+                                        z: 20
+
+                                        StyledRect {
+                                            anchors.fill: parent
+                                            radius: Tokens.rounding.full
+                                            color: closeHover1.containsMouse ? (tabItem.selected ? Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.12) : Colours.tPalette.m3surfaceContainerHighest) : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
+
+                                            MaterialIcon {
+                                                anchors.centerIn: parent
+                                                text: "close"
+                                                fontStyle: Tokens.font.icon.small
+                                                color: closeHover1.containsMouse ? Colours.palette.m3error : (tabItem.selected && !Colours.tty ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant)
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: closeHover1
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            preventStealing: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: mouse => {
+                                                mouse.accepted = true;
+                                                if (tabItem.isSplit) {
+                                                    TabManager.closeSplitPane(tabItem.index, 0);
+                                                } else {
+                                                    TabManager.closeTab(tabItem.index);
+                                                }
+                                            }
+                                        }
+
+                                        StyledToolTip {
+                                            text: tabItem.isSplit ? qsTr("Close pane") : qsTr("Close tab (Ctrl+W)")
+                                            visible: closeHover1.containsMouse
                                         }
                                     }
                                 }
 
-                                StyledToolTip {
-                                    text: tabItem.isSplit ? qsTr("Close pane") : qsTr("Close tab (Ctrl+W)")
-                                    visible: closeHover1.containsMouse
+                                // Split Tab Joined Divider
+                                Rectangle {
+                                    visible: tabItem.isSplit
+                                    implicitWidth: 1
+                                    implicitHeight: 14
+                                    color: Colours.palette.m3outlineVariant
+                                    opacity: 0.6
                                 }
-                            }
-                        }
 
-                        // Split Tab Joined Divider
-                        Rectangle {
-                            visible: tabItem.isSplit
-                            implicitWidth: 1
-                            implicitHeight: 14
-                            color: Colours.palette.m3outlineVariant
-                            opacity: 0.6
-                        }
-
-                        // Secondary Split Pane
-                        RowLayout {
-                            id: secondaryPaneLayout
-                            visible: tabItem.isSplit
-                            Layout.fillWidth: true
-                            spacing: 4
-
-                            MaterialIcon {
-                                text: "folder"
-                                fill: tabItem.selected && tabItem.activePane === 1 ? 1 : 0
-                                color: tabItem.selected
-                                    ? (tabItem.activePane === 1 ? (Colours.tty ? Colours.palette.m3tertiary : Colours.palette.m3onSecondaryContainer) : Colours.palette.m3onSurfaceVariant)
-                                    : Colours.palette.m3onSurfaceVariant
-                                fontStyle: Tokens.font.icon.small
-                            }
-
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: tabItem.splitTitle
-                                color: tabItem.selected
-                                    ? (tabItem.activePane === 1 ? (Colours.tty ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer) : Colours.palette.m3onSurfaceVariant)
-                                    : Colours.palette.m3onSurfaceVariant
-                                font: tabItem.selected && tabItem.activePane === 1
-                                    ? Tokens.font.body.builders.small.weight(Font.DemiBold).build()
-                                    : Tokens.font.body.small
-                                elide: Text.ElideRight
-                            }
-
-                            // Close Secondary Pane Button
-                            Item {
-                                implicitWidth: 20
-                                implicitHeight: 20
-                                z: 20
-
-                                StyledRect {
-                                    anchors.fill: parent
-                                    radius: Tokens.rounding.full
-                                    color: closeHover2.containsMouse ? (tabItem.selected ? Qt.alpha(Colours.palette.m3onSecondaryContainer, 0.12) : Colours.tPalette.m3surfaceContainerHighest) : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
+                                // Secondary Split Pane
+                                RowLayout {
+                                    id: secondaryPaneLayout
+                                    visible: tabItem.isSplit
+                                    Layout.fillWidth: true
+                                    spacing: 4
 
                                     MaterialIcon {
-                                        anchors.centerIn: parent
-                                        text: "close"
+                                        text: "folder"
+                                        fill: tabItem.selected && tabItem.activePane === 1 ? 1 : 0
+                                        color: tabItem.selected
+                                            ? (tabItem.activePane === 1 ? (Colours.tty ? Colours.palette.m3tertiary : Colours.palette.m3onPrimaryContainer) : Colours.palette.m3onSurfaceVariant)
+                                            : Colours.palette.m3onSurfaceVariant
                                         fontStyle: Tokens.font.icon.small
-                                        color: closeHover2.containsMouse ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
                                     }
-                                }
 
-                                MouseArea {
-                                    id: closeHover2
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    preventStealing: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: mouse => {
-                                        mouse.accepted = true;
-                                        TabManager.closeSplitPane(tabItem.index, 1);
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        text: tabItem.splitTitle
+                                        color: tabItem.selected
+                                            ? (tabItem.activePane === 1 ? (Colours.tty ? Colours.palette.m3onSurface : Colours.palette.m3onPrimaryContainer) : Colours.palette.m3onSurfaceVariant)
+                                            : Colours.palette.m3onSurfaceVariant
+                                        font: tabItem.selected && tabItem.activePane === 1
+                                            ? Tokens.font.body.builders.small.weight(Font.DemiBold).build()
+                                            : Tokens.font.body.small
+                                        elide: Text.ElideRight
                                     }
-                                }
 
-                                StyledToolTip {
-                                    text: qsTr("Close pane")
-                                    visible: closeHover2.containsMouse
+                                    // Close Secondary Pane Button
+                                    Item {
+                                        implicitWidth: 20
+                                        implicitHeight: 20
+                                        z: 20
+
+                                        StyledRect {
+                                            anchors.fill: parent
+                                            radius: Tokens.rounding.full
+                                            color: closeHover2.containsMouse ? (tabItem.selected ? Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.12) : Colours.tPalette.m3surfaceContainerHighest) : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)
+
+                                            MaterialIcon {
+                                                anchors.centerIn: parent
+                                                text: "close"
+                                                fontStyle: Tokens.font.icon.small
+                                                color: closeHover2.containsMouse ? Colours.palette.m3error : (tabItem.selected && !Colours.tty ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant)
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: closeHover2
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            preventStealing: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: mouse => {
+                                                mouse.accepted = true;
+                                                TabManager.closeSplitPane(tabItem.index, 1);
+                                            }
+                                        }
+
+                                        StyledToolTip {
+                                            text: qsTr("Close pane")
+                                            visible: closeHover2.containsMouse
+                                        }
+                                    }
                                 }
                             }
                         }
