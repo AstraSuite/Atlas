@@ -260,7 +260,6 @@ ApplicationWindow {
                         id: splitContainer
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                    Layout.margins: Colours.tty ? 0 : Tokens.padding.small
                         activeTab: TabManager.currentTab
                         zoomSize: statusBar.zoomLevel
 

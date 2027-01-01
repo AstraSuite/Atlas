@@ -128,11 +128,13 @@ StyledRect {
     signal itemOpened(var item, int pane)
     signal itemOpenedInNewTab(var item)
 
-    color: Colours.tPalette.m3surfaceContainer
+    // Outside TTY the window frame's cutout is the view's edge: nothing here
+    // paints, or a second rounded outline shows inside the first.
+    color: Colours.tty ? Colours.tPalette.m3surfaceContainer : "transparent"
 
     Item {
         anchors.fill: parent
-        anchors.margins: Tokens.padding.extraSmall
+        anchors.margins: Colours.tty ? Tokens.padding.extraSmall : 0
         // room for the TTY boxes' titles, which rise above their top edge
         anchors.topMargin: Colours.tty ? 12 : Tokens.padding.extraSmall
 
@@ -144,8 +146,8 @@ StyledRect {
             anchors.bottom: parent.bottom
             width: root.isSplit ? Math.max(120, Math.min(parent.width - 120, (parent.width - resizer.width) * root.splitRatio)) : parent.width
 
-            radius: Tokens.rounding.large
-            color: Colours.tPalette.m3surface
+            radius: Tokens.rounding.largeIncreased
+            color: Colours.tty ? Colours.tPalette.m3surface : "transparent"
             clip: true
 
             // Active Pane Low-Profile Top Accent Bar
@@ -268,8 +270,8 @@ StyledRect {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
 
-            radius: Tokens.rounding.large
-            color: Colours.tPalette.m3surface
+            radius: Tokens.rounding.largeIncreased
+            color: Colours.tty ? Colours.tPalette.m3surface : "transparent"
             clip: true
 
             // Active Pane Low-Profile Top Accent Bar
