@@ -18,7 +18,11 @@ StyledRect {
     property bool isRound: false
 
     property bool radiusMorph: true
-    property bool fillWidth: false
+    property bool fillWidth: false // For ButtonRow
+    // Press morph for ButtonRow: a pressed button grows into its neighbours.
+    property alias shapeMorph: stateLayer.shapeMorph
+    property real shapeMorphExpansion: shapeMorph && pressed ? 24 : 0
+    readonly property alias radiusAnim: radiusAnim
 
     property font font: Tokens.font.label.large
     property int type: ButtonBase.Filled
@@ -77,7 +81,15 @@ StyledRect {
 
     Behavior on radius {
         Anim {
+            id: radiusAnim
+
             type: Anim.DefaultEffects
+        }
+    }
+
+    Behavior on shapeMorphExpansion {
+        Anim {
+            type: Anim.FastSpatial
         }
     }
     Behavior on color {
