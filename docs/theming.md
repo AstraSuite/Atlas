@@ -114,9 +114,14 @@ Two fonts are compiled into the binary and registered at startup (`setupApplicat
 
 File, folder and application icons come from the system icon theme through the
 `image://icon/<name>` provider (`IconImageProvider`), with `CachingIconImage` caching the
-result in QML. `FileUtils.iconForFile` picks the name from the MIME type.
+result in QML. `FileUtils.iconForFile` picks the name from the MIME type. Atlas uses
+whatever icon theme the desktop sets; when Qt has no platform theme to ask (outside KDE,
+without qt6ct), it reads the theme from `kdeglobals`, the GTK settings or `gsettings`.
 
-With Papirus installed, Preferences shows the current folder colour, and
-`AppIntegration.setPapirusColor` runs `papirus-folders -C <colour>` to change it.
-`PapirusWatcher` watches the `papirus-folders` state and the icon folders it rewrites, and
-bumps `AppController.iconThemeVersion` so every icon reloads without a restart.
+Papirus folder colours are optional. They switch on only when all three hold: a Papirus
+variant is the icon theme in use, `papirus-folders` is installed, and
+**Preferences → Papirus Folder Colours** is on (the default). Then Preferences shows the
+current folder colour, `AppIntegration.setPapirusColor` runs `papirus-folders -C <colour>`,
+and `PapirusWatcher` watches the `papirus-folders` state and the icon folders it rewrites,
+bumping `AppController.iconThemeVersion` so every icon reloads without a restart. Otherwise
+`PapirusWatcher` watches nothing and the Preferences section is hidden.
