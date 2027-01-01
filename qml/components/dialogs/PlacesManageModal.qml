@@ -199,122 +199,85 @@ MouseArea {
                                         spacing: 2
 
                                         // Reorder Up
-                                        StyledRect {
+                                        IconButton {
+                                            id: upHover
+
                                             implicitWidth: 28
                                             implicitHeight: 28
-                                            radius: Tokens.rounding.full
-                                            color: upHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
                                             enabled: placeRowCard.index > 0
                                             opacity: enabled ? 1.0 : 0.3
-
-                                            MaterialIcon {
-                                                anchors.centerIn: parent
-                                                text: "keyboard_arrow_up"
-                                                color: Colours.palette.m3onSurface
-                                                fontStyle: Tokens.font.icon.small
-                                            }
-
-                                            MouseArea {
-                                                id: upHover
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: placeRowCard.index > 0 ? Qt.PointingHandCursor : undefined
-                                                onClicked: root.movePlaceSafely(placeRowCard.index, placeRowCard.index - 1)
-                                            }
+                                            type: IconButton.Text
+                                            isRound: true
+                                            icon: "keyboard_arrow_up"
+                                            disabled: placeRowCard.index <= 0
+                                            font: Tokens.font.icon.small
+                                            onClicked: root.movePlaceSafely(placeRowCard.index, placeRowCard.index - 1)
 
                                             StyledToolTip {
                                                 text: qsTr("Move up")
-                                                visible: upHover.containsMouse
+                                                visible: upHover.hovered
                                             }
                                         }
 
                                         // Reorder Down
-                                        StyledRect {
+                                        IconButton {
+                                            id: downHover
+
                                             implicitWidth: 28
                                             implicitHeight: 28
-                                            radius: Tokens.rounding.full
-                                            color: downHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
                                             enabled: placeRowCard.index < PlacesModel.count - 1
                                             opacity: enabled ? 1.0 : 0.3
-
-                                            MaterialIcon {
-                                                anchors.centerIn: parent
-                                                text: "keyboard_arrow_down"
-                                                color: Colours.palette.m3onSurface
-                                                fontStyle: Tokens.font.icon.small
-                                            }
-
-                                            MouseArea {
-                                                id: downHover
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: placeRowCard.index < PlacesModel.count - 1 ? Qt.PointingHandCursor : undefined
-                                                onClicked: root.movePlaceSafely(placeRowCard.index, placeRowCard.index + 1)
-                                            }
+                                            type: IconButton.Text
+                                            isRound: true
+                                            icon: "keyboard_arrow_down"
+                                            disabled: placeRowCard.index >= PlacesModel.count - 1
+                                            font: Tokens.font.icon.small
+                                            onClicked: root.movePlaceSafely(placeRowCard.index, placeRowCard.index + 1)
 
                                             StyledToolTip {
                                                 text: qsTr("Move down")
-                                                visible: downHover.containsMouse
+                                                visible: downHover.hovered
                                             }
                                         }
 
                                         // Edit Button
-                                        StyledRect {
+                                        IconButton {
+                                            id: editHover
+
                                             implicitWidth: 28
                                             implicitHeight: 28
-                                            radius: Tokens.rounding.full
-                                            color: editHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
-
-                                            MaterialIcon {
-                                                anchors.centerIn: parent
-                                                text: "edit"
-                                                color: Colours.palette.m3onSurface
-                                                fontStyle: Tokens.font.icon.small
-                                            }
-
-                                            MouseArea {
-                                                id: editHover
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: {
+                                            type: IconButton.Text
+                                            isRound: true
+                                            icon: "edit"
+                                            font: Tokens.font.icon.small
+                                            onClicked: {
                                                     root.expanded = false;
                                                     root.editPlaceRequested(placeRowCard.index, placeRowCard.name, placeRowCard.path, placeRowCard.iconName, placeRowCard.isCustom);
                                                 }
-                                            }
 
                                             StyledToolTip {
                                                 text: qsTr("Edit place")
-                                                visible: editHover.containsMouse
+                                                visible: editHover.hovered
                                             }
                                         }
 
                                         // Delete / Unpin Button
-                                        StyledRect {
+                                        IconButton {
+                                            id: delHover
+                                            inactiveOnColour: Colours.palette.m3error
+
                                             implicitWidth: 28
                                             implicitHeight: 28
-                                            radius: Tokens.rounding.full
-                                            color: delHover.containsMouse ? Colours.palette.m3errorContainer : "transparent"
                                             visible: placeRowCard.isCustom
-
-                                            MaterialIcon {
-                                                anchors.centerIn: parent
-                                                text: "delete"
-                                                color: delHover.containsMouse ? Colours.palette.m3onErrorContainer : Colours.palette.m3error
-                                                fontStyle: Tokens.font.icon.small
-                                            }
-
-                                            MouseArea {
-                                                id: delHover
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: PlacesModel.removeBookmark(placeRowCard.index)
-                                            }
+                                            type: IconButton.Text
+                                            isRound: true
+                                            icon: "delete"
+                                            font: Tokens.font.icon.small
+                                            onClicked: PlacesModel.removeBookmark(placeRowCard.index)
 
                                             StyledToolTip {
                                                 text: qsTr("Remove place")
-                                                visible: delHover.containsMouse
+                                                visible: delHover.hovered
                                             }
                                         }
                                     }
@@ -405,37 +368,27 @@ MouseArea {
                                     }
 
                                     // Visibility Toggle Button
-                                    StyledRect {
-                                        id: visBtn
+                                    IconButton {
+                                        id: visHover
+
                                         anchors.right: parent.right
                                         anchors.rightMargin: Tokens.padding.small
                                         anchors.verticalCenter: parent.verticalCenter
                                         implicitWidth: 28
                                         implicitHeight: 28
-                                        radius: Tokens.rounding.full
-                                        color: visHover.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
-
-                                        MaterialIcon {
-                                            anchors.centerIn: parent
-                                            text: devRowCard.modelData.isHidden ? "visibility_off" : "visibility"
-                                            color: devRowCard.modelData.isHidden ? Colours.palette.m3error : Colours.palette.m3primary
-                                            fontStyle: Tokens.font.icon.small
-                                        }
-
-                                        MouseArea {
-                                            id: visHover
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
+                                        type: IconButton.Text
+                                        isRound: true
+                                        icon: devRowCard.modelData.isHidden ? "visibility_off" : "visibility"
+                                        inactiveOnColour: devRowCard.modelData.isHidden ? Colours.palette.m3error : Colours.palette.m3primary
+                                        font: Tokens.font.icon.small
+                                        onClicked: {
                                                 DriveManager.toggleDeviceHidden(devRowCard.modelData.devicePath);
                                                 root.refreshDevices();
                                             }
-                                        }
 
                                         StyledToolTip {
                                             text: devRowCard.modelData.isHidden ? qsTr("Show in sidebar") : qsTr("Hide from sidebar")
-                                            visible: visHover.containsMouse
+                                            visible: visHover.hovered
                                         }
                                     }
 
@@ -443,7 +396,7 @@ MouseArea {
                                         id: devTextCol
                                         anchors.left: devIcon.right
                                         anchors.leftMargin: Tokens.spacing.small
-                                        anchors.right: visBtn.left
+                                        anchors.right: visHover.left
                                         anchors.rightMargin: Tokens.spacing.small
                                         anchors.verticalCenter: parent.verticalCenter
                                         spacing: 2
