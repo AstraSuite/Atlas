@@ -24,7 +24,31 @@ Item {
     property real progress: expanded ? 1 : 0
 
     readonly property real collapsedWidth: 96
-    readonly property real expandedWidth: 220
+    // Wide enough for the longest page name's pill, and a little room past it.
+    readonly property real expandedWidth: Math.max(collapsedWidth, 16 + iconMeasure.width + Tokens.spacing.small + longestLabel + 16 + 8)
+    readonly property real longestLabel: {
+        // Read the font here, so this is measured again once it's set:
+        // the measuring call alone doesn't track it.
+        const font = labelMetrics.font;
+        let widest = 0;
+        for (const page of pages)
+            widest = Math.max(widest, labelMetrics.advanceWidth(page.label));
+        return Math.ceil(widest);
+    }
+
+    MaterialIcon {
+        id: iconMeasure
+
+        visible: false
+        text: "tune"
+        pointSize: 18
+    }
+
+    FontMetrics {
+        id: labelMetrics
+
+        font: Tokens.font.label.large
+    }
 
     signal selected(int index)
 
