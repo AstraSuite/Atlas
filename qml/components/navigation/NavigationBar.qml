@@ -276,9 +276,12 @@ StyledRect {
                 }
 
                 // The free space after the path opens the address editor.
+                // ButtonRow reads fillWidth, not Layout.fillWidth; without it
+                // this area had no width and the path couldn't be edited.
                 Item {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    id: addressEditArea
+
+                    property bool fillWidth: true
 
                     MouseArea {
                         anchors.fill: parent
