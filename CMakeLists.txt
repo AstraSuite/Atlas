@@ -23,6 +23,8 @@ qt_standard_project_setup(REQUIRES 6.10)
 # Keep the QML module folder (build/qml/atlas) apart from the atlas binary.
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 
+add_subdirectory(third_party/m3shapes)
+
 qt_add_executable(atlas)
 
 file(GLOB_RECURSE ATLAS_SOURCES CONFIGURE_DEPENDS
@@ -78,6 +80,7 @@ target_compile_definitions(atlas PRIVATE ATLAS_VERSION="${ATLAS_VERSION}")
 target_link_libraries(atlas PRIVATE
     Qt::Core Qt::Gui Qt::Widgets Qt::Qml Qt::Quick Qt::QuickControls2
     Qt::Concurrent Qt::Network Qt::Multimedia
+    atlas_m3shapes atlas_m3shapesplugin
     KF6::KIOCore KF6::KIOGui KF6::KIOWidgets KF6::KIOFileWidgets KF6::Bookmarks KF6::Solid KF6::FileMetaData KF6::CoreAddons KF6::Service)
 
 install(TARGETS atlas RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

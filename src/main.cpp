@@ -4,8 +4,12 @@
 #include "util/qthelpers.hpp"
 
 #include <QApplication>
+#include <QtQml/qqmlextensionplugin.h>
 #include <QQmlApplicationEngine>
 #include <QUrl>
+
+// The vendored M3Shapes, linked in statically (import AtlasShapes).
+Q_IMPORT_QML_PLUGIN(AtlasShapesPlugin)
 
 int main(int argc, char** argv) {
     const QString version = QStringLiteral(ATLAS_VERSION);
