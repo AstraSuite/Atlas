@@ -1,5 +1,8 @@
 #include "process.hpp"
 
+#include <KConfigGroup>
+#include <KSharedConfig>
+
 #include <QProcess>
 #include <QStandardPaths>
 
@@ -28,6 +31,45 @@ Result run(const QString& program, const QStringList& args, int timeoutMs, const
 
 QString find(const QString& program) {
     return QStandardPaths::findExecutable(program);
+}
+
+QString terminal() {
+    const QString env = qEnvironmentVariable("TERMINAL");
+    if (!env.isEmpty())
+        return env;
+    const QString kde = KConfigGroup(KSharedConfig::openConfig(QStringLiteral("kdeglobals")), QStringLiteral("General"))
+                            .readPathEntry(QStringLiteral("TerminalApplication"), QString());
+    if (!kde.isEmpty() && !find(kde.section(QLatin1Char(' '), 0, 0)).isEmpty())
+        return kde;
+    for (const char* candidate : { "foot", "kitty", "alacritty", "ghostty", "wezterm", "konsole", "gnome-terminal", "xterm" }) {
+        if (!find(QLatin1String(candidate)).isEmpty())
+            return QLatin1String(candidate);
+    }
+    return QStringLiteral("xterm");
+}
+
+bool spawn(const QString& program, const QStringList& args, const QString& workingDir, const QList<QPair<QString, QString>>& env) {
+    QProcess process;
+    process.setProgram(program);
+    process.setArguments(args);
+    if (!workingDir.isEmpty())
+        process.setWorkingDirectory(workingDir);
+    if (!env.isEmpty()) {
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        for (const auto& [key, value] : env)
+            environment.insert(key, value);
+        process.setProcessEnvironment(environment);
+    }
+    process.setStandardInputFile(QProcess::nullDevice());
+    process.setStandardOutputFile(QProcess::nullDevice());
+    process.setStandardErrorFile(QProcess::nullDevice());
+    return process.startDetached();
+}
+
+QString shellQuote(const QString& value) {
+    QString escaped = value;
+    escaped.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
+    return QLatin1Char('\'') + escaped + QLatin1Char('\'');
 }
 
 } // namespace atlas::process

@@ -21,4 +21,15 @@ Result run(const QString& program, const QStringList& args, int timeoutMs = -1, 
 // The full path of program on PATH, or empty.
 QString find(const QString& program);
 
+// The terminal emulator to use: $TERMINAL, then KDE's TerminalApplication,
+// then the first of a few common ones that is installed.
+QString terminal();
+
+// Starts program detached, with extra environment variables.
+bool spawn(const QString& program, const QStringList& args, const QString& workingDir = {},
+    const QList<QPair<QString, QString>>& env = {});
+
+// 'value', safe inside a /bin/sh command line.
+QString shellQuote(const QString& value);
+
 } // namespace atlas::process

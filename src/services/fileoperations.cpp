@@ -3,6 +3,7 @@
 #include "services/catboxuploader.hpp"
 #include "services/tasklog.hpp"
 #include "util/paths.hpp"
+#include "util/process.hpp"
 #include "util/qthelpers.hpp"
 #include "util/recent.hpp"
 #include "util/settings.hpp"
@@ -60,12 +61,6 @@ bool entryExists(const QString& path) {
 QString canonical(const QString& path) {
     const QString c = QFileInfo(path).canonicalFilePath();
     return c.isEmpty() ? paths::cleanPath(path) : c;
-}
-
-QString shellQuote(const QString& s) {
-    QString out = s;
-    out.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
-    return QLatin1Char('\'') + out + QLatin1Char('\'');
 }
 
 bool allLocal(const QStringList& list, const QString& dest) {
@@ -513,9 +508,9 @@ void FileOperations::copyImpl(const QStringList& sources, const QString& destina
         }
         QStringList quoted;
         for (const QString& s : sources)
-            quoted.append(shellQuote(s));
+            quoted.append(process::shellQuote(s));
         QString cmd = m_customCommand;
-        cmd.replace(QStringLiteral("%F"), quoted.join(QLatin1Char(' '))).replace(QStringLiteral("%d"), shellQuote(destinationDir));
+        cmd.replace(QStringLiteral("%F"), quoted.join(QLatin1Char(' '))).replace(QStringLiteral("%d"), process::shellQuote(destinationDir));
         runProcess(QStringLiteral("/bin/sh"), { QStringLiteral("-c"), cmd }, destinationDir, QStringLiteral("Copying files..."), [this](bool ok) {
             finished(ok, ok ? QStringLiteral("Copy completed") : QStringLiteral("Copy failed or cancelled"), true);
         });
@@ -622,9 +617,9 @@ void FileOperations::moveImpl(const QStringList& rawSources, const QString& dest
         }
         QStringList quoted;
         for (const QString& s : pending)
-            quoted.append(shellQuote(s));
+            quoted.append(process::shellQuote(s));
         QString cmd = m_customCommand;
-        cmd.replace(QStringLiteral("%F"), quoted.join(QLatin1Char(' '))).replace(QStringLiteral("%d"), shellQuote(destinationDir));
+        cmd.replace(QStringLiteral("%F"), quoted.join(QLatin1Char(' '))).replace(QStringLiteral("%d"), process::shellQuote(destinationDir));
         runProcess(QStringLiteral("/bin/sh"), { QStringLiteral("-c"), cmd }, destinationDir, QStringLiteral("Moving files..."),
             [this, moved, pending, recordMoves](bool ok) {
                 QStringList all = moved;
