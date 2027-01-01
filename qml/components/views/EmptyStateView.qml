@@ -19,8 +19,11 @@ MouseArea {
     property string path: ""
     property bool isSearching: false
     property string searchQuery: ""
-    readonly property bool isTrash: path.indexOf("/Trash") !== -1 || path.indexOf("trash:") !== -1
-    readonly property bool isPlain: !isTrash && !isSearching
+    // Set when the folder could not be listed (refused connection, no access, ...).
+    property string errorString: ""
+    readonly property bool isError: errorString.length > 0
+    readonly property bool isTrash: !isError && (path.indexOf("/Trash") !== -1 || path.indexOf("trash:") !== -1)
+    readonly property bool isPlain: !isError && !isTrash && !isSearching
 
     property int clicks
     property int exitTrigger
@@ -89,7 +92,7 @@ MouseArea {
                 id: noFilesIcon
 
                 anchors.centerIn: parent
-                text: root.isTrash ? "delete" : (root.isSearching ? "search_off" : "folder_open")
+                text: root.isError ? "folder_off" : root.isTrash ? "delete" : (root.isSearching ? "search_off" : "folder_open")
                 color: Colours.palette.m3onSurfaceVariant
                 fontStyle: Tokens.font.icon.extraLarge
             }
@@ -104,6 +107,8 @@ MouseArea {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: {
+                if (root.isError)
+                    return qsTr("Couldn't open this folder");
                 if (root.isTrash)
                     return qsTr("Trash is empty");
                 if (root.isSearching)
@@ -124,6 +129,8 @@ MouseArea {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             text: {
+                if (root.isError)
+                    return root.errorString;
                 if (root.isTrash)
                     return qsTr("Items you delete are kept here until you empty the trash.");
                 if (root.isSearching)

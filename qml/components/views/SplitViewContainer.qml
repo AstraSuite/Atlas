@@ -201,6 +201,7 @@ StyledRect {
                 visible: mainModel.count === 0 && !mainModel.isLoading
                 path: root.activeTab ? root.activeTab.currentPath : ""
                 isSearching: mainModel.isSearching
+                errorString: mainModel.errorString
                 searchQuery: (root.isSplit && root.activePane === 1) ? "" : root.searchQuery
                 onCreateFolder: {
                     if (root.activeTab) root.activeTab.activePane = 0;
@@ -325,6 +326,7 @@ StyledRect {
                 visible: splitModel.count === 0 && !splitModel.isLoading
                 path: (root.activeTab && root.activeTab.splitPath) ? root.activeTab.splitPath : ""
                 isSearching: splitModel.isSearching
+                errorString: splitModel.errorString
                 searchQuery: (root.isSplit && root.activePane === 1) ? root.searchQuery : ""
                 onCreateFolder: {
                     if (root.activeTab) root.activeTab.activePane = 1;
