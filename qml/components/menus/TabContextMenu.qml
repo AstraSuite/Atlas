@@ -10,6 +10,8 @@ MouseArea {
     property real menuX: 0
     property real menuY: 0
     property int targetTabIndex: -1
+    readonly property var targetTab: targetTabIndex >= 0 ? TabManager.tabAt(targetTabIndex) : null
+    readonly property bool targetSplit: targetTab ? targetTab.isSplit : false
 
     function open(x, y, idx) {
         menuX = x;
@@ -77,7 +79,7 @@ MouseArea {
                         TtyMenuRow {
                             anchors.fill: parent
                             visible: Colours.tty
-                            text: qsTr("Split Tab Side-by-Side")
+                            text: root.targetSplit ? qsTr("Unsplit Tab") : qsTr("Split Tab Side-by-Side")
                             hovered: mi1Hover.containsMouse
                             shortcut: "view.split"
                         }
@@ -89,8 +91,8 @@ MouseArea {
                             anchors.leftMargin: 12
                             anchors.rightMargin: 12
                             spacing: 8
-                            MaterialIcon { text: "splitscreen"; fontStyle: Tokens.font.icon.small; color: Colours.palette.m3onSurfaceVariant }
-                            StyledText { text: qsTr("Split Tab Side-by-Side"); font: Tokens.font.body.medium; color: Colours.palette.m3onSurface }
+                            MaterialIcon { Layout.preferredWidth: 20; text: root.targetSplit ? "crop_square" : "splitscreen_right"; fontStyle: Tokens.font.icon.small; color: Colours.palette.m3onSurfaceVariant }
+                            StyledText { text: root.targetSplit ? qsTr("Unsplit Tab") : qsTr("Split Tab Side-by-Side"); font: Tokens.font.body.medium; color: Colours.palette.m3onSurface }
                         }
 
                         StateLayer {
@@ -99,7 +101,11 @@ MouseArea {
                             stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                             onClicked: {
                                 root.expanded = false;
-                                TabManager.splitTabWith(root.targetTabIndex, "");
+                                // Unsplitting keeps the pane in use and closes the other.
+                                if (root.targetSplit)
+                                    TabManager.closeSplitPane(root.targetTabIndex, root.targetTab.activePane === 0 ? 1 : 0);
+                                else
+                                    TabManager.splitTabWith(root.targetTabIndex, "");
                             }
                         }
                     }
@@ -126,7 +132,7 @@ MouseArea {
                             anchors.leftMargin: 12
                             anchors.rightMargin: 12
                             spacing: 8
-                            MaterialIcon { text: "content_copy"; fontStyle: Tokens.font.icon.small; color: Colours.palette.m3onSurfaceVariant }
+                            MaterialIcon { Layout.preferredWidth: 20; text: "content_copy"; fontStyle: Tokens.font.icon.small; color: Colours.palette.m3onSurfaceVariant }
                             StyledText { text: qsTr("Duplicate Tab"); font: Tokens.font.body.medium; color: Colours.palette.m3onSurface }
                         }
 
@@ -137,6 +143,44 @@ MouseArea {
                             onClicked: {
                                 root.expanded = false;
                                 TabManager.duplicateTab(root.targetTabIndex);
+                            }
+                        }
+                    }
+
+                    // Open in New Window
+                    StyledRect {
+                        Layout.fillWidth: true
+                        implicitWidth: mi4Row.implicitWidth + 24
+                        implicitHeight: Colours.tty ? 26 : 36
+                        radius: Tokens.rounding.medium
+                        color: "transparent"
+                        visible: TabManager.count > 1
+
+                        TtyMenuRow {
+                            anchors.fill: parent
+                            visible: Colours.tty
+                            text: qsTr("Open in New Window")
+                            hovered: mi4Hover.containsMouse
+                        }
+
+                        RowLayout {
+                            id: mi4Row
+                            visible: !Colours.tty
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 8
+                            MaterialIcon { Layout.preferredWidth: 20; text: "open_in_new"; fontStyle: Tokens.font.icon.small; color: Colours.palette.m3onSurfaceVariant }
+                            StyledText { text: qsTr("Open in New Window"); font: Tokens.font.body.medium; color: Colours.palette.m3onSurface }
+                        }
+
+                        StateLayer {
+                            id: mi4Hover
+                            hoverEnabled: true
+                            stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
+                            onClicked: {
+                                root.expanded = false;
+                                TabManager.detachTab(root.targetTabIndex);
                             }
                         }
                     }
@@ -166,7 +210,7 @@ MouseArea {
                             anchors.leftMargin: 12
                             anchors.rightMargin: 12
                             spacing: 8
-                            MaterialIcon { text: "close"; fontStyle: Tokens.font.icon.small; color: Colours.palette.m3error }
+                            MaterialIcon { Layout.preferredWidth: 20; text: "close"; fontStyle: Tokens.font.icon.small; color: Colours.palette.m3error }
                             StyledText { text: qsTr("Close Tab"); font: Tokens.font.body.medium; color: Colours.palette.m3error }
                         }
 
