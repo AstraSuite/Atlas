@@ -12,7 +12,7 @@ endif()
 include(GNUInstallDirs)
 include(cmake/version.cmake)
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Concurrent Network Multimedia)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Concurrent Network Multimedia ShaderTools)
 find_package(KF6KIO 6.0 REQUIRED)
 find_package(KF6Solid 6.0 REQUIRED)
 find_package(KF6Bookmarks 6.0 REQUIRED)
@@ -54,6 +54,16 @@ qt_add_qml_module(atlas
     QML_FILES ${ATLAS_QML}
     RESOURCES ${ATLAS_RESOURCES}
     SOURCES ${ATLAS_SOURCES})
+
+# Shaders for the vendored caelestia blobs, at the :/shaders/ paths they load.
+qt_add_shaders(atlas "atlas_blob_shaders"
+    BATCHABLE OPTIMIZED NOHLSL NOMSL
+    GLSL "300es,330"
+    PREFIX "/"
+    BASE src/vendor/caelestia/blobs
+    FILES
+        src/vendor/caelestia/blobs/shaders/blob.frag
+        src/vendor/caelestia/blobs/shaders/blob.vert)
 
 # qmltyperegistrar includes headers by file name, so every source folder is
 # an include path; header names must stay unique across folders.
