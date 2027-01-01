@@ -261,6 +261,33 @@ Item {
 
         Component.onCompleted: view.forceActiveFocus()
 
+        // caelestia's FolderContents fades the view out and back in when the
+        // folder changes. Atlas's model switches at once, so the new folder
+        // fades in from the quick dip.
+        SequentialAnimation {
+            id: folderFade
+
+            Anim {
+                target: view
+                property: "opacity"
+                to: 0
+                type: Anim.FastEffects
+            }
+            Anim {
+                target: view
+                property: "opacity"
+                to: 1
+                type: Anim.DefaultEffects
+            }
+        }
+
+        Connections {
+            target: root.model
+            function onPathChanged() {
+                folderFade.restart();
+            }
+        }
+
         onCurrentIndexChanged: {
             // GridView kept its current item in view; do the same.
             Qt.callLater(() => view.positionViewAtIndex(view.currentIndex, 0));
@@ -533,20 +560,17 @@ Item {
 
                     SequentialAnimation {
                         id: modifiedBounceAnim
-                        NumberAnimation {
+                        Anim {
                             target: itemCard
                             property: "scale"
                             to: 1.14
-                            duration: 130
-                            easing.type: Easing.OutQuad
+                            type: Anim.FastEffects
                         }
-                        NumberAnimation {
+                        Anim {
                             target: itemCard
                             property: "scale"
                             to: 1.0
-                            duration: 220
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 1.4
+                            type: Anim.FastSpatial
                         }
                     }
 
