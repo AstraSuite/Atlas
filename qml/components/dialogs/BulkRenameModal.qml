@@ -487,8 +487,6 @@ MouseArea {
                         ButtonGroup {
                             Layout.fillWidth: true
                             buttonHeight: 32
-                            inactiveColor: Colours.palette.m3surfaceContainerHigh
-                            activeColor: Colours.palette.m3primaryContainer
 
                             ButtonGroupItem {
                                 text: qsTr("Name only")
@@ -660,8 +658,6 @@ MouseArea {
                                         ButtonGroup {
                                             Layout.fillWidth: true
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: "1, 2, 3"
@@ -704,8 +700,6 @@ MouseArea {
                                         ButtonGroup {
                                             Layout.fillWidth: true
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: qsTr("Name - Number")
@@ -887,8 +881,6 @@ MouseArea {
 
                                         ButtonGroup {
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: qsTr("From Start")
@@ -904,8 +896,6 @@ MouseArea {
 
                                         ButtonGroup {
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: qsTr("Insert")
@@ -989,8 +979,6 @@ MouseArea {
 
                                         ButtonGroup {
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: qsTr("From Start")
@@ -1021,8 +1009,6 @@ MouseArea {
                                     ButtonGroup {
                                         Layout.fillWidth: true
                                         buttonHeight: 32
-                                        inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                        activeColor: Colours.palette.m3primaryContainer
 
                                         ButtonGroupItem {
                                             text: qsTr("lowercase")
@@ -1044,8 +1030,6 @@ MouseArea {
                                     ButtonGroup {
                                         Layout.fillWidth: true
                                         buttonHeight: 32
-                                        inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                        activeColor: Colours.palette.m3primaryContainer
 
                                         ButtonGroupItem {
                                             text: qsTr("First upper")
@@ -1090,8 +1074,6 @@ MouseArea {
                                         ButtonGroup {
                                             Layout.fillWidth: true
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: qsTr("Current Date")
@@ -1124,8 +1106,6 @@ MouseArea {
                                         ButtonGroup {
                                             Layout.fillWidth: true
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: "YYYY-MM-DD"
@@ -1158,8 +1138,6 @@ MouseArea {
                                         ButtonGroup {
                                             Layout.fillWidth: true
                                             buttonHeight: 32
-                                            inactiveColor: Colours.palette.m3surfaceContainerHighest
-                                            activeColor: Colours.palette.m3primaryContainer
 
                                             ButtonGroupItem {
                                                 text: qsTr("Prefix (Start)")
