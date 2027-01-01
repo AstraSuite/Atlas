@@ -7,7 +7,7 @@ add an action.
 ## How it fits together
 
 ```
-ShortcutManager (C++)          AppShortcut (QML)               main.qml
+ShortcutManager (C++)          AppShortcut (QML)               Main.qml
   id → default keys      ──▶     actionId: "edit.paste"   ──▶    onActivated: paste…
   + user overrides               sequences from bindings
 ```
@@ -19,7 +19,7 @@ ShortcutManager (C++)          AppShortcut (QML)               main.qml
   `context: Qt.ApplicationShortcut`. It takes an `actionId`, reads its sequences from
   `ShortcutManager.bindings`, and has an `active` property for extra gating, such as "no
   modal is open".
-- The behaviour stays in `qml/main.qml`, in each `AppShortcut`'s `onActivated`. The
+- The behaviour stays in `qml/Main.qml`, in each `AppShortcut`'s `onActivated`. The
   registry only knows about keys.
 
 `ShortcutManager.bindings` maps every id to its effective sequences: the user's override
@@ -74,7 +74,7 @@ they must not fire while a text field has focus or only make sense in one place:
 1. Add an `Action` entry to the registry in `src/app/shortcutmanager.cpp`, in the category
    it belongs to. Ids are `<category>.<camelCase>` and must never change once released,
    since saved overrides refer to them.
-2. Add an `AppShortcut` to `qml/main.qml` with that `actionId` and the behaviour in
+2. Add an `AppShortcut` to `qml/Main.qml` with that `actionId` and the behaviour in
    `onActivated`. Set `active` if it must not fire while a modal is open.
 3. Check the new default doesn't collide with an existing one or with a key the views
    handle themselves.

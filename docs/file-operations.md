@@ -38,7 +38,7 @@ Atlas uses the system clipboard so copy and paste work with other file managers:
   `1`, which Dolphin and other KDE apps understand.
 - Before reading, `syncFromSystemClipboard()` picks up whatever another app put there:
   file URLs, the cut flag, and image data.
-- `Ctrl+V` (`window.pasteFromClipboard()` in `main.qml`) pastes files when there are any.
+- `Ctrl+V` (`window.pasteFromClipboard()` in `Main.qml`) pastes files when there are any.
   A cut is moved and the clipboard cleared; a copy can be pasted again.
 
 ### Pasting an image
@@ -51,7 +51,7 @@ browser), `Ctrl+V` writes it as a PNG:
    decodes, and keeps it PNG-encoded.
 2. `pasteImage(dir)` writes `image.png`, or `image (1).png`, `image (2).png` and so on,
    never overwriting a file.
-3. `main.qml` opens the rename dialog on the new file, as Dolphin does.
+3. `Main.qml` opens the rename dialog on the new file, as Dolphin does.
 
 ## Trash
 
