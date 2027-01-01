@@ -27,45 +27,90 @@ StyledRect {
         }
     }
 
-    Flickable {
-        id: flick
+    // The track never runs past the window: tabs shrink to share it, and
+    // past their smallest it scrolls (wheel or drag), keeping the current
+    // tab in view. The + button stays beside it.
+    readonly property real addWidth: 36 + 14
+    readonly property real trackRoom: Math.max(0, area.width - addWidth)
+    readonly property real tabShare: TabManager.count > 0
+        ? (trackRoom - track.trackPad * 2 - tabsInner.spacing * (TabManager.count - 1)) / TabManager.count
+        : trackRoom
+
+    function showCurrent(): void {
+        const item = tabRepeater.itemAt(TabManager.currentIndex);
+        if (!item)
+            return;
+        let x = trackFlick.contentX;
+        if (item.x < x)
+            x = item.x;
+        else if (item.x + item.width > x + trackFlick.width)
+            x = item.x + item.width - trackFlick.width;
+        scrollAnim.to = Math.max(0, Math.min(x, trackFlick.contentWidth - trackFlick.width));
+        scrollAnim.restart();
+    }
+
+    Connections {
+        target: TabManager
+        function onCurrentIndexChanged() { Qt.callLater(root.showCurrent); }
+        function onCountChanged() { Qt.callLater(root.showCurrent); }
+    }
+
+    Item {
+        id: area
+
         anchors.fill: parent
         anchors.leftMargin: 8
         anchors.rightMargin: 8
         anchors.topMargin: Colours.tty ? 4 : 0
         anchors.bottomMargin: Colours.tty ? 0 : root.rowGap
-        contentWidth: tabsRow.implicitWidth + 40
-        contentHeight: height
-        flickableDirection: Flickable.HorizontalFlick
-        boundsBehavior: Flickable.StopAtBounds
-        clip: false
 
-        Row {
-            id: tabsRow
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            spacing: Tokens.spacing.small
+        // Concept C: the tabs are one segmented track, drawn like
+        // caelestia's breadcrumbs: connected segments with small inner
+        // corners, the current one a fully round primaryContainer pill.
+        StyledRect {
+            id: track
 
-            // Concept C: the tabs are one segmented track, drawn like
-            // caelestia's breadcrumbs: connected segments with small inner
-            // corners, the current one a fully round primaryContainer pill.
-            StyledRect {
-                id: track
+            readonly property real trackPad: Colours.tty ? 0 : Tokens.padding.extraSmall / 2 + 1
 
-                anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: tabsInner.implicitWidth + trackPad * 2
-                implicitHeight: parent.height
-                readonly property real trackPad: Colours.tty ? 0 : Tokens.padding.extraSmall / 2 + 1
+            width: Math.min(tabsInner.implicitWidth + trackPad * 2, root.trackRoom)
+            height: parent.height
+            radius: Tokens.rounding.full
+            color: Colours.tty ? "transparent" : Colours.tPalette.m3surfaceContainerHigh
 
-                radius: Tokens.rounding.full
-                color: Colours.tty ? "transparent" : Colours.tPalette.m3surfaceContainerHigh
+            Flickable {
+                id: trackFlick
+
+                anchors.fill: parent
+                anchors.margins: track.trackPad
+                clip: true
+                contentWidth: tabsInner.implicitWidth
+                contentHeight: height
+                flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                onWidthChanged: Qt.callLater(root.showCurrent)
+
+                NumberAnimation {
+                    id: scrollAnim
+
+                    target: trackFlick
+                    property: "contentX"
+                    duration: Tokens.anim.durations.normal
+                    easing: Tokens.anim.standard
+                }
+
+                WheelHandler {
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: event => {
+                        const d = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y;
+                        const max = Math.max(0, trackFlick.contentWidth - trackFlick.width);
+                        trackFlick.contentX = Math.max(0, Math.min(max, trackFlick.contentX - d));
+                    }
+                }
 
                 Row {
                     id: tabsInner
 
-                    x: track.trackPad
-                    y: track.trackPad
-                    height: track.height - track.trackPad * 2
+                    height: trackFlick.height
                     spacing: Colours.tty ? -6 : Tokens.spacing.extraSmall / 2 + 1
 
                     Repeater {
@@ -84,7 +129,11 @@ StyledRect {
                             required property int activePane
                             readonly property bool selected: TabManager.currentIndex === index
 
-                            implicitWidth: isSplit ? Math.min(360, Math.max(240, tabContent.implicitWidth + 50)) : Math.min(220, Math.max(120, tabContent.implicitWidth + 44))
+                            // As wide as its title wants, but sharing the track when it's
+                    // crowded, down to a width that still shows a few letters.
+                    readonly property real naturalWidth: isSplit ? Math.min(360, Math.max(240, tabContent.implicitWidth + 50)) : Math.min(220, Math.max(120, tabContent.implicitWidth + 44))
+                    readonly property real minWidth: isSplit ? 180 : 110
+                    implicitWidth: Math.min(naturalWidth, Math.max(minWidth, root.tabShare * (isSplit ? 1.6 : 1)))
                             anchors.top: parent ? parent.top : undefined
                             anchors.bottom: parent ? parent.bottom : undefined
                             z: tabDragArea.pressed ? 50 : (selected ? 10 : 1)
@@ -410,11 +459,15 @@ StyledRect {
                     }
                 }
             }
+        }
 
-            // Sleek Separator Line between rightmost tab and + button
+        Row {
+            anchors.left: track.right
+            height: parent.height
+
             Item {
                 width: 14
-                height: tabsRow.height
+                height: area.height
 
                 Rectangle {
                     anchors.centerIn: parent
@@ -425,10 +478,9 @@ StyledRect {
                 }
             }
 
-            // New Tab Button
             Item {
                 width: 36
-                height: tabsRow.height
+                height: area.height
                 z: 2
 
                 StyledRect {
