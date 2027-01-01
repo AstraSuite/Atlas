@@ -299,7 +299,7 @@ StyledRect {
                                         text: "folder"
                                         fill: tabItem.selected && (!tabItem.isSplit || tabItem.activePane === 0) ? 1 : 0
                                         color: tabItem.selected
-                                            ? (tabItem.isSplit && tabItem.activePane === 1 ? Colours.palette.m3onSurfaceVariant : (Colours.tty ? Colours.palette.m3primary : Colours.palette.m3onPrimaryContainer))
+                                            ? (tabItem.isSplit && tabItem.activePane === 1 ? (Colours.tty ? Colours.palette.m3onSurfaceVariant : Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.65)) : (Colours.tty ? Colours.palette.m3primary : Colours.palette.m3onPrimaryContainer))
                                             : Colours.palette.m3onSurfaceVariant
                                         fontStyle: Tokens.font.icon.small
                                     }
@@ -308,7 +308,7 @@ StyledRect {
                                         Layout.fillWidth: true
                                         text: tabItem.title
                                         color: tabItem.selected
-                                            ? (tabItem.isSplit && tabItem.activePane === 1 ? Colours.palette.m3onSurfaceVariant : (Colours.tty ? Colours.palette.m3onSurface : Colours.palette.m3onPrimaryContainer))
+                                            ? (tabItem.isSplit && tabItem.activePane === 1 ? (Colours.tty ? Colours.palette.m3onSurfaceVariant : Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.65)) : (Colours.tty ? Colours.palette.m3onSurface : Colours.palette.m3onPrimaryContainer))
                                             : Colours.palette.m3onSurfaceVariant
                                         font: tabItem.selected && (!tabItem.isSplit || tabItem.activePane === 0)
                                             ? Tokens.font.body.builders.small.weight(Font.DemiBold).build()
@@ -340,8 +340,8 @@ IconButton {
                                     visible: tabItem.isSplit
                                     implicitWidth: 1
                                     implicitHeight: 14
-                                    color: Colours.palette.m3outlineVariant
-                                    opacity: 0.6
+                                    color: tabItem.selected && !Colours.tty ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3outlineVariant
+                                    opacity: tabItem.selected && !Colours.tty ? 0.3 : 0.6
                                 }
 
                                 // Secondary Split Pane
@@ -355,7 +355,7 @@ IconButton {
                                         text: "folder"
                                         fill: tabItem.selected && tabItem.activePane === 1 ? 1 : 0
                                         color: tabItem.selected
-                                            ? (tabItem.activePane === 1 ? (Colours.tty ? Colours.palette.m3tertiary : Colours.palette.m3onPrimaryContainer) : Colours.palette.m3onSurfaceVariant)
+                                            ? (tabItem.activePane === 1 ? (Colours.tty ? Colours.palette.m3tertiary : Colours.palette.m3onPrimaryContainer) : (Colours.tty ? Colours.palette.m3onSurfaceVariant : Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.65)))
                                             : Colours.palette.m3onSurfaceVariant
                                         fontStyle: Tokens.font.icon.small
                                     }
@@ -364,7 +364,7 @@ IconButton {
                                         Layout.fillWidth: true
                                         text: tabItem.splitTitle
                                         color: tabItem.selected
-                                            ? (tabItem.activePane === 1 ? (Colours.tty ? Colours.palette.m3onSurface : Colours.palette.m3onPrimaryContainer) : Colours.palette.m3onSurfaceVariant)
+                                            ? (tabItem.activePane === 1 ? (Colours.tty ? Colours.palette.m3onSurface : Colours.palette.m3onPrimaryContainer) : (Colours.tty ? Colours.palette.m3onSurfaceVariant : Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.65)))
                                             : Colours.palette.m3onSurfaceVariant
                                         font: tabItem.selected && tabItem.activePane === 1
                                             ? Tokens.font.body.builders.small.weight(Font.DemiBold).build()
