@@ -15,7 +15,7 @@ When the executable is on `PATH`, Atlas adds:
 The icon comes from the tool's desktop entry categories, mapped to a Material Symbol.
 
 All custom actions, including scripts and service menus, are listed under *Open* in the
-context menu. The *Secondary Code Editor* toggle in Preferences → Context Menu
+context menu. The *Secondary Code Editor* toggle in Preferences → Menu
 (`contextMenu/showSecondaryEditor`) hides the whole group, not only the editors.
 
 *Send To* is separate: `getAvailableSharingServices` lists LocalSend, KDE Connect, Quick
@@ -25,7 +25,7 @@ Share (`rquickshare`, `nearbyshare`, `warpinator`), Bluetooth and email when pre
 
 Every executable file in these folders becomes a menu entry:
 
-1. `~/.local/share/atlas/scripts` (Preferences → Scripts & Tools has a button to open it)
+1. `~/.local/share/atlas/scripts` (Preferences → Tools has a button to open it)
 2. `~/.local/share/nautilus/scripts`, so Nautilus scripts work as they are
 
 A name found in both is only listed once, from the first folder. The entry's label is the

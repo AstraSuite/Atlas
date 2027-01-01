@@ -119,7 +119,7 @@ opens your terminal app. `Shift+F4` always opens the terminal app.
   fresh shell.
 - `Ctrl+Shift+C` and `Ctrl+Shift+V` copy and paste. While the terminal has focus, Atlas's own
   shortcuts stand aside, so `Ctrl+C`, `Delete`, `Esc` and the rest reach the shell.
-- **Preferences → Scripts & Tools → Terminal Panel** sets what it runs: empty for your login
+- **Preferences → Tools → Terminal Panel** sets what it runs: empty for your login
   shell, a shell (`fish`, `zsh -l`), or any command (`tmux new -A -s files`). A command with
   shell syntax (`;`, `&&`, `$VAR`) runs through `sh -c`.
 - Its colours come from Atlas's palette, with Caelestia's terminal colours when the scheme has
