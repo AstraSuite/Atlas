@@ -1,6 +1,8 @@
 #include "process.hpp"
 
 #include <KConfigGroup>
+#include <KShell>
+#include <KTerminalLauncherJob>
 #include <KSharedConfig>
 
 #include <QProcess>
@@ -33,12 +35,15 @@ QString find(const QString& program) {
     return QStandardPaths::findExecutable(program);
 }
 
+static KConfigGroup kdeGeneral() {
+    return KConfigGroup(KSharedConfig::openConfig(QStringLiteral("kdeglobals")), QStringLiteral("General"));
+}
+
 QString terminal() {
     const QString env = qEnvironmentVariable("TERMINAL");
     if (!env.isEmpty())
         return env;
-    const QString kde = KConfigGroup(KSharedConfig::openConfig(QStringLiteral("kdeglobals")), QStringLiteral("General"))
-                            .readPathEntry(QStringLiteral("TerminalApplication"), QString());
+    const QString kde = kdeGeneral().readPathEntry(QStringLiteral("TerminalApplication"), QString());
     if (!kde.isEmpty() && !find(kde.section(QLatin1Char(' '), 0, 0)).isEmpty())
         return kde;
     for (const char* candidate : { "foot", "kitty", "alacritty", "ghostty", "wezterm", "konsole", "gnome-terminal", "xterm" }) {
@@ -46,6 +51,26 @@ QString terminal() {
             return QLatin1String(candidate);
     }
     return QStringLiteral("xterm");
+}
+
+bool useKdeTerminal() {
+    if (!qEnvironmentVariable("TERMINAL").isEmpty())
+        return false;
+    const KConfigGroup general = kdeGeneral();
+    if (!general.readEntry(QStringLiteral("TerminalService"), QString()).isEmpty())
+        return true;
+    const QString app = general.readPathEntry(QStringLiteral("TerminalApplication"), QString());
+    return !app.isEmpty() && !find(app.section(QLatin1Char(' '), 0, 0)).isEmpty();
+}
+
+void openTerminal(const QString& workingDir, const QStringList& command) {
+    if (useKdeTerminal()) {
+        auto* job = new KTerminalLauncherJob(KShell::joinArgs(command));
+        job->setWorkingDirectory(workingDir);
+        job->start();
+        return;
+    }
+    spawn(terminal(), command.isEmpty() ? QStringList() : QStringList { QStringLiteral("-e") } + command, workingDir);
 }
 
 bool spawn(const QString& program, const QStringList& args, const QString& workingDir, const QList<QPair<QString, QString>>& env) {

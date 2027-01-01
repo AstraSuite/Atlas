@@ -25,6 +25,14 @@ QString find(const QString& program);
 // then the first of a few common ones that is installed.
 QString terminal();
 
+// True when KDE's own terminal setting should be used: no $TERMINAL, and a
+// TerminalService or TerminalApplication set in kdeglobals.
+bool useKdeTerminal();
+
+// Opens a terminal in workingDir, running command (already split) if given:
+// through KTerminalLauncherJob when useKdeTerminal(), else terminal() -e.
+void openTerminal(const QString& workingDir, const QStringList& command = {});
+
 // Starts program detached, with extra environment variables.
 bool spawn(const QString& program, const QStringList& args, const QString& workingDir = {},
     const QList<QPair<QString, QString>>& env = {});
