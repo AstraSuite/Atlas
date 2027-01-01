@@ -1,5 +1,6 @@
-// The Places & Devices manager, as a page of Preferences: reorder, edit and
-// remove bookmarks, and choose which devices the sidebar shows.
+// The Places & Devices page of Preferences, laid out like the lists in
+// caelestia-shell's Nexus: drag places to reorder them, switch places and
+// devices on and off in the sidebar, and edit or remove bookmarks.
 
 import QtQuick
 import QtQuick.Controls
@@ -12,7 +13,7 @@ import atlas
 Item {
     id: root
 
-    property int currentTab: 0
+    property var places: PlacesModel.allPlaces()
     property var allDevicesList: []
 
     signal editPlaceRequested(int index, string name, string path, string iconName, bool isCustom)
@@ -21,342 +22,166 @@ Item {
         allDevicesList = DriveManager.allDevices();
     }
 
-    function movePlaceSafely(fromIdx, toIdx) {
-        let savedY = placesList.contentY;
-        PlacesModel.movePlace(fromIdx, toIdx);
-        placesList.contentY = savedY;
-        Qt.callLater(() => {
-            placesList.contentY = savedY;
-        });
+    function refreshPlaces() {
+        // Rebuilding the list mid-drag would drop the row being held.
+        if (placesEditor.busy)
+            placesRefresh.restart();
+        else
+            places = PlacesModel.allPlaces();
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: Tokens.spacing.medium
+    // After a drop the rows already show the new order; wait for the row to
+    // settle before swapping in the model's copy.
+    Timer {
+        id: placesRefresh
 
-        // Tab Bar Navigation
-        SlidingSelector {
-            Layout.fillWidth: true
-            model: [
-                { tab: 0, label: qsTr("Places & Bookmarks"), icon: "bookmarks" },
-                { tab: 1, label: qsTr("Devices & Drives"), icon: "hard_drive" }
-            ]
-            valueKey: "tab"
-            currentValue: root.currentTab
-            onSelected: val => {
-                root.currentTab = val;
-                if (val === 1) {
-                    root.refreshDevices();
-                }
-            }
+        interval: Tokens.anim.durations.normal
+        onTriggered: root.refreshPlaces()
+    }
+
+    Timer {
+        id: devicesRefresh
+
+        interval: Tokens.anim.durations.small
+        onTriggered: root.refreshDevices()
+    }
+
+    Connections {
+        target: PlacesModel
+
+        function onCountChanged() {
+            placesRefresh.restart();
+        }
+        function onDataChanged() {
+            placesRefresh.restart();
+        }
+        function onModelReset() {
+            placesRefresh.restart();
+        }
+    }
+
+    VerticalFadeFlickable {
+        id: flickable
+
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: column.implicitHeight + Tokens.padding.medium
+        clip: true
+        fadeAmount: 0.08
+        boundsBehavior: Flickable.StopAtBounds
+
+        ScrollBar.vertical: StyledScrollBar {
+            flickable: flickable
         }
 
-        // Sliding Content Area
-        Item {
-            id: contentArea
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
+        ColumnLayout {
+            id: column
 
-            Row {
-                id: pagesRow
-                width: contentArea.width * 2
-                height: contentArea.height
-                x: -root.currentTab * contentArea.width
+            width: flickable.width
+            spacing: Tokens.spacing.small
 
-                Behavior on x {
-                    Anim {
-                        type: Anim.DefaultSpatial
-                    }
+            StyledText {
+                text: qsTr("Places")
+                color: Colours.palette.m3primary
+                font: Tokens.font.label.large
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                text: qsTr("Drag a place to move it. The switch shows it in the sidebar.")
+                color: Colours.palette.m3outline
+                font: Tokens.font.label.small
+                wrapMode: Text.WordWrap
+            }
+
+            ListEditor {
+                id: placesEditor
+
+                first: true
+                last: true
+                values: root.places
+
+                function labelFor(item: var): string {
+                    return item.name;
+                }
+                function subtextFor(item: var): string {
+                    return item.path;
+                }
+                function iconFor(item: var): string {
+                    return item.iconName;
+                }
+                function toggledFor(item: var): bool {
+                    return !item.hidden;
+                }
+                function movableFor(item: var): bool {
+                    return item.movable;
+                }
+                function editableFor(item: var): bool {
+                    return item.movable;
+                }
+                function removableFor(item: var): bool {
+                    return item.isCustom;
                 }
 
-                // --- TAB 0: Places & Bookmarks ---
-                Item {
-                    width: contentArea.width
-                    height: contentArea.height
+                onItemMoved: (from, to) => PlacesModel.moveAnyPlace(from, to)
+                onItemToggled: (index, checked) => {
+                    const place = valueAt(index);
+                    if (!place)
+                        return;
+                    if (checked)
+                        PlacesModel.unhidePlace(place.path);
+                    else
+                        PlacesModel.hidePlace(place.path);
+                }
+                onItemRemoved: index => {
+                    const place = valueAt(index);
+                    if (place)
+                        PlacesModel.removePlaceByPath(place.path);
+                }
+                onItemEdited: index => {
+                    const place = valueAt(index);
+                    if (place)
+                        root.editPlaceRequested(-1, place.name, place.path, place.iconName, place.isCustom);
+                }
+            }
 
-                    ColumnLayout {
-                        anchors.fill: parent
-                        spacing: Tokens.spacing.small
+            StyledText {
+                Layout.topMargin: Tokens.spacing.medium
+                text: qsTr("Devices")
+                color: Colours.palette.m3primary
+                font: Tokens.font.label.large
+            }
 
-                        StyledText {
-                            text: qsTr("Reorder and manage pinned bookmarks:")
-                            color: Colours.palette.m3onSurfaceVariant
-                            font: Tokens.font.body.small
-                        }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
 
-                        VerticalFadeListView {
-                            id: placesList
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            clip: true
-                            spacing: 4
-                            model: PlacesModel
+                Repeater {
+                    model: root.allDevicesList
 
-                            ScrollBar.vertical: StyledScrollBar {
-                                flickable: placesList
-                            }
+                    ToggleRow {
+                        required property int index
+                        required property var modelData
 
-                            delegate: StyledRect {
-                                id: placeRowCard
-                                required property int index
-                                required property string name
-                                required property string path
-                                required property string iconName
-                                required property bool isCustom
-
-                                width: placesList.width
-                                height: implicitHeight
-                                implicitHeight: Math.max(46, placeTextCol.implicitHeight + Tokens.padding.extraSmall * 2)
-                                radius: Tokens.rounding.medium
-                                color: rowHoverArea.containsMouse ? Colours.tPalette.m3surfaceContainerHighest : Colours.tPalette.m3surfaceContainer
-
-                                MaterialIcon {
-                                    id: placeIcon
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: Tokens.padding.medium
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: placeRowCard.iconName
-                                    color: Colours.palette.m3primary
-                                    fontStyle: Tokens.font.icon.medium
-                                }
-
-                                Row {
-                                    id: placeActions
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: Tokens.padding.small
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 2
-
-                                    // Reorder Up
-                                    IconButton {
-                                        id: upHover
-
-                                        implicitWidth: 28
-                                        implicitHeight: 28
-                                        enabled: placeRowCard.index > 0
-                                        opacity: enabled ? 1.0 : 0.3
-                                        type: IconButton.Text
-                                        isRound: true
-                                        icon: "keyboard_arrow_up"
-                                        disabled: placeRowCard.index <= 0
-                                        font: Tokens.font.icon.small
-                                        onClicked: root.movePlaceSafely(placeRowCard.index, placeRowCard.index - 1)
-
-                                        StyledToolTip {
-                                            text: qsTr("Move up")
-                                            visible: upHover.hovered
-                                        }
-                                    }
-
-                                    // Reorder Down
-                                    IconButton {
-                                        id: downHover
-
-                                        implicitWidth: 28
-                                        implicitHeight: 28
-                                        enabled: placeRowCard.index < PlacesModel.count - 1
-                                        opacity: enabled ? 1.0 : 0.3
-                                        type: IconButton.Text
-                                        isRound: true
-                                        icon: "keyboard_arrow_down"
-                                        disabled: placeRowCard.index >= PlacesModel.count - 1
-                                        font: Tokens.font.icon.small
-                                        onClicked: root.movePlaceSafely(placeRowCard.index, placeRowCard.index + 1)
-
-                                        StyledToolTip {
-                                            text: qsTr("Move down")
-                                            visible: downHover.hovered
-                                        }
-                                    }
-
-                                    // Edit Button
-                                    IconButton {
-                                        id: editHover
-
-                                        implicitWidth: 28
-                                        implicitHeight: 28
-                                        type: IconButton.Text
-                                        isRound: true
-                                        icon: "edit"
-                                        font: Tokens.font.icon.small
-                                        onClicked: {
-                                            root.editPlaceRequested(placeRowCard.index, placeRowCard.name, placeRowCard.path, placeRowCard.iconName, placeRowCard.isCustom);
-                                        }
-
-                                        StyledToolTip {
-                                            text: qsTr("Edit place")
-                                            visible: editHover.hovered
-                                        }
-                                    }
-
-                                    // Delete / Unpin Button
-                                    IconButton {
-                                        id: delHover
-                                        inactiveOnColour: Colours.palette.m3error
-
-                                        implicitWidth: 28
-                                        implicitHeight: 28
-                                        visible: placeRowCard.isCustom
-                                        type: IconButton.Text
-                                        isRound: true
-                                        icon: "delete"
-                                        font: Tokens.font.icon.small
-                                        onClicked: PlacesModel.removeBookmark(placeRowCard.index)
-
-                                        StyledToolTip {
-                                            text: qsTr("Remove place")
-                                            visible: delHover.hovered
-                                        }
-                                    }
-                                }
-
-                                Column {
-                                    id: placeTextCol
-                                    anchors.left: placeIcon.right
-                                    anchors.leftMargin: Tokens.spacing.small
-                                    anchors.right: placeActions.left
-                                    anchors.rightMargin: Tokens.spacing.small
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 2
-
-                                    StyledText {
-                                        width: parent.width
-                                        text: placeRowCard.name
-                                        color: Colours.palette.m3onSurface
-                                        font: Tokens.font.body.small
-                                        elide: Text.ElideRight
-                                    }
-
-                                    StyledText {
-                                        width: parent.width
-                                        text: placeRowCard.path
-                                        color: Colours.palette.m3onSurfaceVariant
-                                        font: Tokens.font.label.small
-                                        elide: Text.ElideMiddle
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: rowHoverArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.NoButton
-                                }
-                            }
+                        first: index === 0
+                        last: index === root.allDevicesList.length - 1
+                        iconName: modelData.isRemovable ? "usb" : "hard_drive"
+                        text: modelData.name + (modelData.sizeFormatted ? ` (${modelData.sizeFormatted})` : "")
+                        subtext: [modelData.devicePath, modelData.fsType, modelData.mountPoint || qsTr("not mounted")].filter(s => s).join(" • ")
+                        checked: !modelData.isHidden
+                        onToggled: {
+                            DriveManager.toggleDeviceHidden(modelData.devicePath);
+                            devicesRefresh.restart();
                         }
                     }
                 }
+            }
 
-                // --- TAB 1: Devices & Partitions ---
-                Item {
-                    width: contentArea.width
-                    height: contentArea.height
-
-                    ColumnLayout {
-                        anchors.fill: parent
-                        spacing: Tokens.spacing.small
-
-                        StyledText {
-                            text: qsTr("Toggle visibility of partitions and storage devices in the sidebar:")
-                            color: Colours.palette.m3onSurfaceVariant
-                            font: Tokens.font.body.small
-                        }
-
-                        VerticalFadeListView {
-                            id: devicesList
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            clip: true
-                            spacing: 4
-                            model: root.allDevicesList
-
-                            ScrollBar.vertical: StyledScrollBar {
-                                flickable: devicesList
-                            }
-
-                            delegate: StyledRect {
-                                id: devRowCard
-                                required property int index
-                                required property var modelData
-
-                                width: devicesList.width
-                                height: implicitHeight
-                                implicitHeight: Math.max(46, devTextCol.implicitHeight + Tokens.padding.extraSmall * 2)
-                                radius: Tokens.rounding.medium
-                                color: devHoverArea.containsMouse ? Colours.tPalette.m3surfaceContainerHighest : Colours.tPalette.m3surfaceContainer
-
-                                MaterialIcon {
-                                    id: devIcon
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: Tokens.padding.medium
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: devRowCard.modelData.isRemovable ? "usb" : "hard_drive"
-                                    color: devRowCard.modelData.isHidden ? Colours.palette.m3outline : Colours.palette.m3primary
-                                    fontStyle: Tokens.font.icon.medium
-                                }
-
-                                // Visibility Toggle Button
-                                IconButton {
-                                    id: visHover
-
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: Tokens.padding.small
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    implicitWidth: 28
-                                    implicitHeight: 28
-                                    type: IconButton.Text
-                                    isRound: true
-                                    icon: devRowCard.modelData.isHidden ? "visibility_off" : "visibility"
-                                    inactiveOnColour: devRowCard.modelData.isHidden ? Colours.palette.m3error : Colours.palette.m3primary
-                                    font: Tokens.font.icon.small
-                                    onClicked: {
-                                        DriveManager.toggleDeviceHidden(devRowCard.modelData.devicePath);
-                                        root.refreshDevices();
-                                    }
-
-                                    StyledToolTip {
-                                        text: devRowCard.modelData.isHidden ? qsTr("Show in sidebar") : qsTr("Hide from sidebar")
-                                        visible: visHover.hovered
-                                    }
-                                }
-
-                                Column {
-                                    id: devTextCol
-                                    anchors.left: devIcon.right
-                                    anchors.leftMargin: Tokens.spacing.small
-                                    anchors.right: visHover.left
-                                    anchors.rightMargin: Tokens.spacing.small
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 2
-
-                                    StyledText {
-                                        width: parent.width
-                                        text: devRowCard.modelData.name + (devRowCard.modelData.fsType ? ` (${devRowCard.modelData.sizeFormatted} • ${devRowCard.modelData.fsType})` : ` (${devRowCard.modelData.sizeFormatted})`)
-                                        color: devRowCard.modelData.isHidden ? Colours.palette.m3outline : Colours.palette.m3onSurface
-                                        font: Tokens.font.body.small
-                                        elide: Text.ElideRight
-                                    }
-
-                                    StyledText {
-                                        width: parent.width
-                                        text: devRowCard.modelData.devicePath + (devRowCard.modelData.mountPoint ? ` → ${devRowCard.modelData.mountPoint}` : qsTr(" (unmounted)"))
-                                        color: Colours.palette.m3onSurfaceVariant
-                                        font: Tokens.font.label.small
-                                        elide: Text.ElideMiddle
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: devHoverArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.NoButton
-                                }
-                            }
-                        }
-                    }
-                }
+            StyledText {
+                visible: root.allDevicesList.length === 0
+                text: qsTr("No devices found")
+                color: Colours.palette.m3outline
+                font: Tokens.font.body.small
             }
         }
     }
