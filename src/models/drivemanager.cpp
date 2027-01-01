@@ -6,11 +6,14 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QSet>
+#include <QStandardPaths>
 #include <QStorageInfo>
 #include <Solid/Block>
 #include <Solid/Device>
 #include <Solid/DeviceNotifier>
+#include <Solid/NetworkShare>
 #include <Solid/OpticalDrive>
+#include <Solid/PortableMediaPlayer>
 #include <Solid/StorageAccess>
 #include <Solid/StorageDrive>
 #include <Solid/StorageVolume>
@@ -99,6 +102,9 @@ void DriveManager::scan() {
         found.append(d);
     }
     std::sort(found.begin(), found.end(), [](const Drive& a, const Drive& b) { return a.devicePath < b.devicePath; });
+    // After the disks: network mounts, then phones.
+    scanNetworkShares(found);
+    scanPhones(found);
     m_all = found;
 
     // Settings written before stable ids stored /dev paths; move each to the
@@ -114,6 +120,84 @@ void DriveManager::scan() {
         saveHidden();
     }
     applyFilters();
+}
+
+void DriveManager::scanNetworkShares(QList<Drive>& found) {
+    QList<Drive> shares;
+    // Solid lists NFS, SMB/CIFS and FUSE mounts such as sshfs and rclone,
+    // mounted or set up in fstab.
+    const auto devices = Solid::Device::listFromType(Solid::DeviceInterface::NetworkShare);
+    for (const Solid::Device& device : devices) {
+        const auto* share = device.as<Solid::NetworkShare>();
+        const auto* access = device.as<Solid::StorageAccess>();
+        if (!share || !access)
+            continue;
+        watchAccess(device.udi());
+        Drive d;
+        d.kind = QStringLiteral("network");
+        d.udi = device.udi();
+        // No block device: the udi stands in for it.
+        d.devicePath = device.udi();
+        d.isMounted = access->isAccessible();
+        d.mountPoint = d.isMounted ? access->filePath() : QString();
+        const QUrl url = share->url();
+        // The fstab backend's product is the mount point, set or not.
+        const QString mountPath = d.isMounted ? d.mountPoint : device.product();
+        d.stableId = QStringLiteral("share:") + mountPath;
+        d.model = url.isValid() ? url.toDisplayString() : QString();
+        switch (share->type()) {
+        case Solid::NetworkShare::Nfs:
+            d.fsType = QStringLiteral("nfs");
+            break;
+        case Solid::NetworkShare::Cifs:
+        case Solid::NetworkShare::Smb3:
+            d.fsType = QStringLiteral("smb");
+            break;
+        default:
+            d.fsType = url.scheme();
+            break;
+        }
+        if (d.isMounted) {
+            const QStorageInfo storage(d.mountPoint);
+            if (storage.isValid()) {
+                d.fsType = QString::fromLatin1(storage.fileSystemType());
+                d.bytesFree = storage.bytesAvailable();
+                d.bytesTotal = storage.bytesTotal();
+                // What was mounted: "me@host:/path", "host:/export", "//host/share".
+                d.model = QString::fromLocal8Bit(storage.device());
+            }
+        }
+        d.name = !d.model.isEmpty() ? d.model : QFileInfo(mountPath).fileName();
+        shares.append(d);
+    }
+    std::sort(shares.begin(), shares.end(), [](const Drive& a, const Drive& b) { return QString::localeAwareCompare(a.name, b.name) < 0; });
+    found += shares;
+}
+
+void DriveManager::scanPhones(QList<Drive>& found) {
+    QList<Drive> phones;
+    // Phones and cameras that speak MTP, browsed through kio-extras' mtp
+    // worker the way Dolphin does; nothing is mounted.
+    const auto devices = Solid::Device::listFromType(Solid::DeviceInterface::PortableMediaPlayer);
+    for (const Solid::Device& device : devices) {
+        const auto* player = device.as<Solid::PortableMediaPlayer>();
+        if (!player || !player->supportedProtocols().contains(QLatin1String("mtp")))
+            continue;
+        Drive d;
+        d.kind = QStringLiteral("phone");
+        d.udi = device.udi();
+        d.devicePath = device.udi();
+        d.fsType = QStringLiteral("mtp");
+        d.model = QStringLiteral("%1 %2").arg(device.vendor(), device.product()).trimmed();
+        d.name = !device.description().isEmpty() ? device.description() : d.model;
+        d.stableId = QStringLiteral("mtp:") + (d.model.isEmpty() ? device.udi() : d.model);
+        d.isMounted = true;
+        d.isRemovable = true;
+        d.mountPoint = QStringLiteral("mtp:udi=") + device.udi();
+        phones.append(d);
+    }
+    std::sort(phones.begin(), phones.end(), [](const Drive& a, const Drive& b) { return QString::localeAwareCompare(a.name, b.name) < 0; });
+    found += phones;
 }
 
 // Updates the visible rows with row removes, moves and inserts instead of a
@@ -236,6 +320,7 @@ QVariantList DriveManager::allDevices() const {
             { QStringLiteral("isRemovable"), d.isRemovable },
             { QStringLiteral("freeSpaceFormatted"), d.freeSpaceFormatted() },
             { QStringLiteral("isHidden"), isDeviceHidden(d.devicePath, d.name) },
+            { QStringLiteral("kind"), d.kind },
         });
     }
     return list;
@@ -271,8 +356,27 @@ void DriveManager::mountDevice(const QString& devicePath, int tabIndex) {
 
 void DriveManager::unmountDevice(const QString& devicePath) {
     const Drive* d = find(devicePath);
-    if (!d)
+    if (!d || d->kind == QLatin1String("phone"))
         return;
+    if (d->kind == QLatin1String("network") && d->fsType.startsWith(QLatin1String("fuse"))) {
+        // A FUSE mount belongs to the user who made it: fusermount undoes it
+        // without root, where Solid's umount would need it.
+        auto* proc = new QProcess(this);
+        proc->setProcessChannelMode(QProcess::MergedChannels);
+        connect(proc, &QProcess::finished, this, [this, proc, devicePath](int code, QProcess::ExitStatus status) {
+            proc->deleteLater();
+            refresh();
+            if (status != QProcess::NormalExit || code != 0) {
+                const QString out = QString::fromLocal8Bit(proc->readAll()).trimmed();
+                Q_EMIT operationFailed(out.isEmpty() ? QStringLiteral("Could not unmount the share") : out);
+                return;
+            }
+            Q_EMIT deviceUnmounted(devicePath);
+        });
+        proc->start(QStandardPaths::findExecutable(QStringLiteral("fusermount3")).isEmpty() ? QStringLiteral("fusermount") : QStringLiteral("fusermount3"),
+            { QStringLiteral("-u"), d->mountPoint });
+        return;
+    }
     Solid::Device device(d->udi);
     auto* access = device.as<Solid::StorageAccess>();
     if (!access)
@@ -295,6 +399,11 @@ void DriveManager::ejectDevice(const QString& devicePath) {
     const Drive* d = find(devicePath);
     if (!d)
         return;
+    // Only disks have power to cut.
+    if (d->kind != QLatin1String("disk")) {
+        unmountDevice(devicePath);
+        return;
+    }
     const Solid::Device driveDevice = driveOf(Solid::Device(d->udi));
     const bool optical = d->isOptical;
     const auto powerOff = [this, devicePath, optical, driveUdi = driveDevice.udi()] {
@@ -365,6 +474,10 @@ QVariant DriveManager::data(const QModelIndex& index, int role) const {
         return d.freeSpaceFormatted();
     case IsHiddenRole:
         return isDeviceHidden(d.devicePath, d.name);
+    case KindRole:
+        return d.kind;
+    case CanEjectRole:
+        return d.kind == QLatin1String("disk");
     default:
         return {};
     }
@@ -384,6 +497,8 @@ QHash<int, QByteArray> DriveManager::roleNames() const {
         { BytesTotalRole, "bytesTotal" },
         { FreeSpaceFormattedRole, "freeSpaceFormatted" },
         { IsHiddenRole, "isHidden" },
+        { KindRole, "kind" },
+        { CanEjectRole, "canEject" },
     };
 }
 

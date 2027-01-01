@@ -1,6 +1,7 @@
 #pragma once
 
-// DriveManager: the sidebar's drives, from Solid (UDisks2). Mounts,
+// DriveManager: the sidebar's devices, from Solid: disks (UDisks2), network
+// and FUSE mounts such as NFS, SMB and SSHFS, and phones over MTP. Mounts,
 // unmounts and ejects through Solid too, and updates as devices come, go,
 // mount and unmount.
 
@@ -36,6 +37,9 @@ public:
         BytesTotalRole,
         FreeSpaceFormattedRole,
         IsHiddenRole,
+        // "disk", "network" or "phone".
+        KindRole,
+        CanEjectRole,
     };
 
     [[nodiscard]] int count() const { return static_cast<int>(m_visible.size()); }
@@ -80,6 +84,7 @@ private:
         bool isMounted = false;
         bool isRemovable = false;
         bool isOptical = false;
+        QString kind = QStringLiteral("disk");
         qint64 bytesFree = 0;
         qint64 bytesTotal = 0;
         [[nodiscard]] QString freeSpaceFormatted() const;
@@ -87,6 +92,8 @@ private:
 
     DriveManager();
     void scan();
+    void scanNetworkShares(QList<Drive>& found);
+    void scanPhones(QList<Drive>& found);
     void applyFilters();
     void saveHidden() const;
     [[nodiscard]] QString hideKeyFor(const QString& devicePath) const;
