@@ -87,3 +87,12 @@ install(TARGETS atlas RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES assets/atlas.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES assets/atlas.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES assets/atlas.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/pixmaps)
+
+# Tests: ctest --test-dir build
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(execline_test tests/execline_test.cpp src/util/execline.cpp)
+    target_include_directories(execline_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(execline_test PRIVATE Qt::Core)
+    add_test(NAME execline COMMAND execline_test)
+endif()

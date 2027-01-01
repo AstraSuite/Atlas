@@ -1,5 +1,6 @@
 #include "fileoperations.hpp"
 
+#include "util/execline.hpp"
 #include "services/catboxuploader.hpp"
 #include "services/tasklog.hpp"
 #include "promptservice.hpp"
@@ -508,11 +509,7 @@ void FileOperations::copyImpl(const QStringList& sources, const QString& destina
             finished(false, QStringLiteral("Copy failed: no custom transfer command set"));
             return;
         }
-        QStringList quoted;
-        for (const QString& s : sources)
-            quoted.append(process::shellQuote(s));
-        QString cmd = m_customCommand;
-        cmd.replace(QStringLiteral("%F"), quoted.join(QLatin1Char(' '))).replace(QStringLiteral("%d"), process::shellQuote(destinationDir));
+        const QString cmd = execline::expand(m_customCommand, { { QLatin1Char('F'), sources }, { QLatin1Char('d'), { destinationDir } } });
         runProcess(QStringLiteral("/bin/sh"), { QStringLiteral("-c"), cmd }, destinationDir, QStringLiteral("Copying files..."), [this](bool ok) {
             finished(ok, ok ? QStringLiteral("Copy completed") : QStringLiteral("Copy failed or cancelled"), true);
         });
@@ -622,11 +619,7 @@ void FileOperations::moveImpl(const QStringList& rawSources, const QString& dest
             finished(ok, ok ? QStringLiteral("Move completed") : QStringLiteral("Move failed: no custom transfer command set"), true);
             return;
         }
-        QStringList quoted;
-        for (const QString& s : pending)
-            quoted.append(process::shellQuote(s));
-        QString cmd = m_customCommand;
-        cmd.replace(QStringLiteral("%F"), quoted.join(QLatin1Char(' '))).replace(QStringLiteral("%d"), process::shellQuote(destinationDir));
+        const QString cmd = execline::expand(m_customCommand, { { QLatin1Char('F'), pending }, { QLatin1Char('d'), { destinationDir } } });
         runProcess(QStringLiteral("/bin/sh"), { QStringLiteral("-c"), cmd }, destinationDir, QStringLiteral("Moving files..."),
             [this, moved, pending, recordMoves](bool ok) {
                 QStringList all = moved;

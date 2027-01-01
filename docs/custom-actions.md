@@ -83,7 +83,9 @@ Icon=image
 Exec=for f in %F; do magick "$f" "${f%.*}.webp"; done
 ```
 
-The `Exec` line runs through `/bin/sh -c` after these substitutions, each shell-quoted:
+The `Exec` line runs through `/bin/sh -c` after these substitutions. Each path is quoted
+for where its code stands, and the line is read only once, so a file name is never taken for
+a code or for shell commands:
 
 | Code | Replaced with |
 |------|---------------|
@@ -92,6 +94,12 @@ The `Exec` line runs through `/bin/sh -c` after these substitutions, each shell-
 | `%u`, `%U` | The same as `file://` URLs. |
 | `%d`, `%D` | The current folder, or the selected folder when exactly one is selected. |
 | `%n` | The file name of the first selected path. |
+
+Other `%` signs are left for the shell, so `${f%.*}` works. Quotes around a code are fine
+(`"%f"`), and so is a code inside the text given to another shell (`sh -c "convert %f out.png"`):
+the path is quoted for that shell too. Don't add quotes of your own around a code inside
+another shell's text (`sh -c "convert '%f' out.png"`); read `$ATLAS_SELECTED_PATHS` there
+instead.
 
 `Icon=` may be a theme icon name. Without one, the entry uses the generic `extension`
 symbol.
