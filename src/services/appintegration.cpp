@@ -9,7 +9,11 @@
 #include <KApplicationTrader>
 #include <KDesktopFile>
 #include <KConfigGroup>
+#include <KFileItemActions>
+#include <KFileItemListProperties>
 #include <KIO/OpenUrlJob>
+#include <QMenu>
+#include <functional>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -153,10 +157,10 @@ void AppIntegration::scanCustomActions() {
         }
     }
 
-    // Service menus: Atlas's own, file-manager-actions, and KDE's (Dolphin's).
+    // Atlas's own actions and file-manager-actions; KDE's service menus come
+    // from KFileItemActions (addServiceMenuActions).
     const QString home = paths::home();
-    for (const QString& dir : { home + QStringLiteral("/.local/share/atlas/actions"), home + QStringLiteral("/.local/share/file-manager/actions"),
-             home + QStringLiteral("/.local/share/kio/servicemenus"), QStringLiteral("/usr/share/kio/servicemenus") }) {
+    for (const QString& dir : { home + QStringLiteral("/.local/share/atlas/actions"), home + QStringLiteral("/.local/share/file-manager/actions") }) {
         const auto files = QDir(dir).entryInfoList({ QStringLiteral("*.desktop") }, QDir::Files, QDir::Name);
         for (const QFileInfo& info : files) {
             KDesktopFile file(info.absoluteFilePath());
@@ -183,7 +187,7 @@ void AppIntegration::scanCustomActions() {
     m_customActions = actions;
 }
 
-QVariantList AppIntegration::getCustomActions(const QString&, const QStringList& selectedPaths, bool isDir, const QString& mimeType) {
+QVariantList AppIntegration::getCustomActions(const QString& currentDir, const QStringList& selectedPaths, bool isDir, const QString& mimeType) {
     scanCustomActions();
     QVariantList out;
     for (const CustomAction& a : std::as_const(m_customActions)) {
@@ -204,10 +208,61 @@ QVariantList AppIntegration::getCustomActions(const QString&, const QStringList&
             { QStringLiteral("isScript"), a.isScript },
         });
     }
+    addServiceMenuActions(currentDir, selectedPaths, out);
     return out;
 }
 
+void AppIntegration::addServiceMenuActions(const QString& currentDir, const QStringList& selectedPaths, QVariantList& out) {
+    if (m_serviceMenu)
+        m_serviceMenu->deleteLater();
+    m_serviceActions.clear();
+    if (!m_serviceMenus)
+        m_serviceMenus = new KFileItemActions(this);
+
+    KFileItemList items;
+    for (const QString& path : selectedPaths.isEmpty() ? QStringList { currentDir } : selectedPaths) {
+        if (!path.isEmpty())
+            items.append(KFileItem(paths::toUrl(path)));
+    }
+    if (items.isEmpty())
+        return;
+    m_serviceMenus->setItemListProperties(KFileItemListProperties(items));
+    if (!currentDir.isEmpty())
+        m_serviceMenus->setCurrentWorkingDirectory(paths::toUrl(currentDir));
+
+    m_serviceMenu = new QMenu();
+    m_serviceMenus->addActionsTo(m_serviceMenu, KFileItemActions::MenuActionSource::Services);
+
+    // Atlas's menu is flat: submenus are opened out in place.
+    int next = 0;
+    const std::function<void(QMenu*)> collect = [&](QMenu* menu) {
+        for (QAction* action : menu->actions()) {
+            if (action->isSeparator() || !action->isVisible())
+                continue;
+            if (action->menu()) {
+                collect(action->menu());
+                continue;
+            }
+            const QString id = QStringLiteral("service:%1").arg(next++);
+            m_serviceActions.insert(id, action);
+            const QString icon = action->icon().name();
+            out.append(QVariantMap {
+                { QStringLiteral("id"), id },
+                { QStringLiteral("name"), QString(action->text()).remove(QLatin1Char('&')) },
+                { QStringLiteral("icon"), icon.isEmpty() ? QStringLiteral("extension") : icon },
+                { QStringLiteral("themeIcon"), !icon.isEmpty() },
+                { QStringLiteral("isScript"), false },
+            });
+        }
+    };
+    collect(m_serviceMenu);
+}
+
 void AppIntegration::executeCustomAction(const QString& actionId, const QString& currentDir, const QStringList& selected) const {
+    if (const QPointer<QAction> service = m_serviceActions.value(actionId)) {
+        service->trigger();
+        return;
+    }
     const auto it = std::find_if(m_customActions.begin(), m_customActions.end(), [&](const CustomAction& a) { return a.id == actionId; });
     if (it == m_customActions.end())
         return;

@@ -6,10 +6,16 @@
 
 #include "util/singleton.hpp"
 
+#include <QHash>
 #include <QObject>
+#include <QPointer>
 #include <QStringList>
 #include <QVariantList>
 #include <QtQmlIntegration/qqmlintegration.h>
+
+class QAction;
+class QMenu;
+class KFileItemActions;
 
 namespace atlas {
 
@@ -58,7 +64,14 @@ private:
     [[nodiscard]] CustomAction tool(const QString& id, const QString& name, const QString& exec, const QString& target,
         const QString& fallbackCategory) const;
 
+    // KDE service menus, as KFileItemActions lays them out for the current
+    // selection; the menu owns the actions until the next query.
+    void addServiceMenuActions(const QString& currentDir, const QStringList& selectedPaths, QVariantList& out);
+
     QList<CustomAction> m_customActions;
+    KFileItemActions* m_serviceMenus = nullptr;
+    QPointer<QMenu> m_serviceMenu;
+    QHash<QString, QPointer<QAction>> m_serviceActions;
 };
 
 } // namespace atlas
