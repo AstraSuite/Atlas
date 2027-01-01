@@ -577,6 +577,16 @@ StyledRect {
 
         }
 
+        // caelestia-shell's HeaderBar hidden-files toggle.
+        NavButton {
+            type: IconButton.Tonal
+            icon: "visibility"
+            isToggle: true
+            checked: AppController.showHidden
+            tip: qsTr("Show hidden files (Ctrl+H)")
+            onClicked: AppController.showHidden = !AppController.showHidden
+        }
+
         IconTextButton {
             visible: {
                 if (!root.activeTab) return false;
