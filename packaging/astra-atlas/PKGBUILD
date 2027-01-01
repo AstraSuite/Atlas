@@ -10,7 +10,6 @@ license=('GPL-3.0-only')
 depends=(
 	'gcc-libs'
 	'glibc'
-	'karchive'
 	'kbookmarks'
 	'kcoreaddons'
 	'kfilemetadata'
@@ -28,7 +27,7 @@ optdepends=(
 	'caelestia-cli: dynamic color scheme syncing with Caelestia'
 	'exiv2: editing the EXIF comment of a photo'
 	'ffmpeg: integrated video and audio manipulation'
-	'kio-extras: sftp, smb and other network locations'
+	'kio-extras: sftp, smb and other network locations, and browsing archives inside Atlas'
 	'git: inline repository status and branch tracking'
 	'imagemagick: integrated image conversion and manipulation'
 	'papirus-folders: optional live folder colours when Papirus is the icon theme'

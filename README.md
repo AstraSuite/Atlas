@@ -15,26 +15,27 @@ It needs no desktop shell: Caelestia Shell, Quickshell and Plasma are not requir
 - CMake 3.21+ and a C++20 compiler (GCC or Clang)
 - Qt 6.10+ development packages: Core, Gui, Widgets, Qml, Quick, QuickControls2, Concurrent,
   Network, Multimedia and ShaderTools
-- KDE Frameworks 6 development packages: KIO, Solid, Bookmarks, FileMetaData, CoreAddons,
-  Service and Archive
+- KDE Frameworks 6 development packages: KIO, Solid, Bookmarks, FileMetaData, CoreAddons and
+  Service
 
 On Arch Linux:
 
 ```bash
 sudo pacman -S --needed cmake qt6-base qt6-declarative qt6-multimedia qt6-shadertools qt6-svg \
-    kio solid kbookmarks kfilemetadata kcoreaddons kservice karchive
+    kio solid kbookmarks kfilemetadata kcoreaddons kservice
 ```
 
 ### Runtime Dependencies (Required)
 
 - Qt 6 runtime libraries: `qt6-base`, `qt6-declarative`, `qt6-svg` and `qt6-multimedia`
 - KDE Frameworks 6 runtime libraries: `kio`, `solid`, `kbookmarks`, `kfilemetadata`,
-  `kcoreaddons`, `kservice` and `karchive`
+  `kcoreaddons` and `kservice`
 
 ### Optional Dependencies
 
 - `qt6-webengine` (for QtPdf): viewing PDFs inside Atlas; without it they open in their own app
-- `kio-extras`: SFTP, SMB and other network locations, and more thumbnail types
+- `kio-extras`: SFTP, SMB and other network locations, more thumbnail types, and browsing
+  archives inside Atlas
 - `udisks2`: mounting and ejecting external drives
 - `xdg-utils`: default application launching via `xdg-open`
 - `git`: inline repository status, branch tracking, and Git modal operations
