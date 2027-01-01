@@ -66,10 +66,14 @@ private:
     // A KFilePlacesModel row, or Atlas's Recent entry when source is invalid.
     struct Row {
         QPersistentModelIndex source;
+        // Stays valid after the source row is gone, to match rows across a
+        // rebuild: the place's URL, or empty for Recent.
+        QString key;
     };
 
     PlacesModel();
     void rebuild();
+    void applyRows(const QList<Row>& rows);
     void scheduleRebuild();
     [[nodiscard]] QModelIndex sourceFor(const QString& path) const;
     [[nodiscard]] bool isRecentRow(int index) const;

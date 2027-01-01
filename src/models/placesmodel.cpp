@@ -78,8 +78,7 @@ void PlacesModel::scheduleRebuild() {
 void PlacesModel::rebuild() {
     m_rebuildPending = false;
     const int oldCount = count();
-    beginResetModel();
-    m_rows.clear();
+    QList<Row> rows;
     int trashRow = -1;
     for (int i = 0; i < m_places->rowCount(); ++i) {
         const QModelIndex idx = m_places->index(i, 0);
@@ -102,18 +101,58 @@ void PlacesModel::rebuild() {
             || (url.isLocalFile() && url.toLocalFile().endsWith(QLatin1String("/.local/share/Trash/files"))))
             continue;
         if (url.scheme() == QLatin1String("trash"))
-            trashRow = static_cast<int>(m_rows.size());
-        m_rows.append({ QPersistentModelIndex(idx) });
+            trashRow = static_cast<int>(rows.size());
+        QString key = url.toString();
+        // Two places can share a URL; keep their keys apart.
+        while (std::any_of(rows.cbegin(), rows.cend(), [&](const Row& r) { return r.key == key; }))
+            key += QLatin1Char('#');
+        rows.append({ QPersistentModelIndex(idx), key });
     }
     if (!m_recentHidden) {
         if (trashRow >= 0)
-            m_rows.insert(trashRow, Row {});
+            rows.insert(trashRow, Row {});
         else
-            m_rows.append(Row {});
+            rows.append(Row {});
     }
-    endResetModel();
+    applyRows(rows);
     if (count() != oldCount)
         Q_EMIT countChanged();
+}
+
+// Turns the current rows into the new ones with row removes, moves and
+// inserts instead of a reset, so views can animate what changed.
+void PlacesModel::applyRows(const QList<Row>& rows) {
+    const auto keyIn = [](const QList<Row>& list, const QString& key, int from = 0) {
+        for (int i = from; i < list.size(); ++i) {
+            if (list.at(i).key == key)
+                return i;
+        }
+        return -1;
+    };
+    for (int i = static_cast<int>(m_rows.size()) - 1; i >= 0; --i) {
+        if (keyIn(rows, m_rows.at(i).key) < 0) {
+            beginRemoveRows({}, i, i);
+            m_rows.removeAt(i);
+            endRemoveRows();
+        }
+    }
+    for (int i = 0; i < rows.size(); ++i) {
+        const int at = keyIn(m_rows, rows.at(i).key, i);
+        if (at == i) {
+            m_rows[i].source = rows.at(i).source;
+        } else if (at > i) {
+            beginMoveRows({}, at, at, {}, i);
+            m_rows.move(at, i);
+            m_rows[i].source = rows.at(i).source;
+            endMoveRows();
+        } else {
+            beginInsertRows({}, i, i);
+            m_rows.insert(i, rows.at(i));
+            endInsertRows();
+        }
+    }
+    if (!m_rows.isEmpty())
+        Q_EMIT dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
 }
 
 void PlacesModel::refresh() {
