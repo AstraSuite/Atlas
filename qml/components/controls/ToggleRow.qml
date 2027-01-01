@@ -1,93 +1,104 @@
+// Adapted from caelestia-shell (30089ef7, modules/nexus/common/ToggleRow.qml), GPL-3.0-or-later.
+// Copyright (c) the caelestia-shell contributors; see THIRD_PARTY_NOTICES.md.
+//
+// Atlas addition: an optional leading icon, drawn like caelestia's RowButton icon.
+
 import QtQuick
 import QtQuick.Layouts
+import atlas
 import "../"
 import "../containers"
-import atlas
 
-ConnectedRect {
+StyledSwitch {
     id: root
 
-    property string icon: ""
-    property alias text: label.text
-    property alias subtext: subLabel.text
-    property bool checked: false
-    property bool disabled: false
-    property color iconColor: Colours.palette.m3onSurfaceVariant
-
-    signal toggled(bool checked)
-    signal clicked()
+    property string iconName
+    property string subtext
+    property alias first: bg.first
+    property alias last: bg.last
+    readonly property alias bg: bg
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(52, row.implicitHeight + Tokens.padding.medium * 2)
 
-    StateLayer {
-        id: stateLayer
-        anchors.fill: parent
-        radius: parent.radius
-        disabled: root.disabled
-        onClicked: {
-            root.checked = !root.checked;
-            root.toggled(root.checked);
-            root.clicked();
+    horizontalPadding: Tokens.padding.largeIncreased
+    verticalPadding: Tokens.padding.medium
+    font: Tokens.font.body.small
+
+    implicitWidth: implicitContentWidth + implicitIndicatorWidth + horizontalPadding * 2
+    implicitHeight: Math.max(implicitContentHeight, implicitIndicatorHeight) + verticalPadding * 2
+    cLayer: 2
+
+    indicator.anchors.verticalCenter: verticalCenter
+    indicator.anchors.right: right
+    indicator.anchors.rightMargin: root.horizontalPadding
+
+    onPressed: stateLayer.press(stateLayer.mouseX, stateLayer.mouseY)
+
+    background: ConnectedRect {
+        id: bg
+
+        StateLayer {
+            id: stateLayer
+
+            disabled: root.disabled
+            manualPressOverride: root.pressed
         }
     }
 
-    RowLayout {
-        id: row
-
+    contentItem: Item {
         anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: Tokens.padding.large
-        anchors.rightMargin: Tokens.padding.large
+        anchors.right: root.indicator.left
+        anchors.leftMargin: root.horizontalPadding
+        anchors.rightMargin: Tokens.spacing.medium
 
-        spacing: Tokens.spacing.medium
-        opacity: root.disabled ? 0.45 : 1.0
+        implicitWidth: row.implicitWidth
+        implicitHeight: row.implicitHeight
 
-        Behavior on opacity {
-            Anim {}
-        }
+        RowLayout {
+            id: row
 
-        MaterialIcon {
-            id: iconLabel
-            visible: root.icon.length > 0
-            text: root.icon
-            color: root.iconColor
-            fontStyle: Tokens.font.icon.medium
-        }
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Tokens.spacing.medium
+            opacity: root.disabled ? 0.5 : 1
 
-        ColumnLayout {
-            id: column
-            Layout.fillWidth: true
-            spacing: 2
-
-            StyledText {
-                id: label
-                Layout.fillWidth: true
-                font: Tokens.font.body.small
-                color: Colours.palette.m3onSurface
-                elide: Text.ElideRight
+            Behavior on opacity {
+                Anim {}
             }
 
-            StyledText {
-                id: subLabel
-                Layout.fillWidth: true
-                visible: text.length > 0
-                color: Colours.palette.m3outline
-                font: Tokens.font.label.small
-                elide: Text.ElideRight
+            MaterialIcon {
+                visible: root.iconName.length > 0
+                text: root.iconName
+                color: Colours.palette.m3onSurfaceVariant
+                fontStyle: Tokens.font.icon.medium
+                fill: 1
             }
-        }
 
-        StyledSwitch {
-            id: toggleSwitch
-            checked: root.checked
-            disabled: root.disabled
-            onToggled: {
-                if (root.checked !== checked) {
-                    root.checked = checked;
-                    root.toggled(root.checked);
-                    root.clicked();
+            ColumnLayout {
+                id: column
+
+                Layout.fillWidth: true
+                spacing: 0
+
+                StyledText {
+                    id: label
+
+                    Layout.fillWidth: true
+
+                    text: root.text
+                    font: root.font
+                    elide: Text.ElideRight
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+
+                    visible: root.subtext
+                    text: root.subtext
+                    color: Colours.palette.m3outline
+                    font: Tokens.font.label.small
+                    elide: Text.ElideRight
                 }
             }
         }

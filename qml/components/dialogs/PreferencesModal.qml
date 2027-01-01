@@ -401,60 +401,60 @@ MouseArea {
 
                                         ToggleRow {
                                             first: true
-                                            icon: "visibility"
+                                            iconName: "visibility"
                                             text: qsTr("Show Hidden Files and Folders")
                                             subtext: qsTr("Display hidden dotfiles in views (Ctrl+H)")
                                             checked: AppController.showHidden
-                                            onToggled: val => AppController.showHidden = val
+                                            onToggled: AppController.showHidden = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "opacity"
+                                            iconName: "opacity"
                                             text: qsTr("Opaque Hidden Files and Folders")
                                             subtext: qsTr("Make hidden dotfiles opaque instead of using lower opacity")
                                             disabled: !AppController.showHidden
                                             checked: AppController.opaqueHidden
-                                            onToggled: val => AppController.opaqueHidden = val
+                                            onToggled: AppController.opaqueHidden = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "hard_drive_2"
+                                            iconName: "hard_drive_2"
                                             text: qsTr("Show Free Space")
                                             subtext: qsTr("Report the space left on the current volume in the status bar")
                                             checked: AppController.showFreeSpace
-                                            onToggled: checked => AppController.showFreeSpace = checked
+                                            onToggled: AppController.showFreeSpace = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "delete_forever"
+                                            iconName: "delete_forever"
                                             text: qsTr("Confirm Permanent Deletion")
                                             subtext: qsTr("Ask before deleting files without using the trash (Shift+Delete)")
                                             checked: AppController.confirmPermanentDelete
-                                            onToggled: val => AppController.confirmPermanentDelete = val
+                                            onToggled: AppController.confirmPermanentDelete = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "account_tree"
+                                            iconName: "account_tree"
                                             text: qsTr("Expandable Folders")
                                             subtext: qsTr("Unfold a folder in place in the details view instead of opening it")
                                             checked: AppController.expandableFolders
-                                            onToggled: checked => AppController.expandableFolders = checked
+                                            onToggled: AppController.expandableFolders = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "keyboard"
+                                            iconName: "keyboard"
                                             text: qsTr("Vim Motions")
                                             subtext: qsTr("Move with H, J, K and L instead of jumping to those letters")
                                             checked: AppController.vimMotions
-                                            onToggled: checked => AppController.vimMotions = checked
+                                            onToggled: AppController.vimMotions = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "folder_managed"
+                                            iconName: "folder_managed"
                                             text: qsTr("Remember View per Folder")
                                             subtext: qsTr("Keep the view mode and sort order each folder was last left in")
                                             checked: AppController.directorySpecificViews
-                                            onToggled: checked => AppController.directorySpecificViews = checked
+                                            onToggled: AppController.directorySpecificViews = checked
                                         }
 
                                         RowLayout {
@@ -472,44 +472,44 @@ MouseArea {
                                         }
 
                                         ToggleRow {
-                                            icon: "tab_duplicate"
+                                            iconName: "tab_duplicate"
                                             text: qsTr("Restore Tabs on Startup")
                                             subtext: qsTr("Reopen the tabs that were open when the window was last closed")
                                             checked: AppController.restoreTabs
-                                            onToggled: checked => AppController.restoreTabs = checked
+                                            onToggled: AppController.restoreTabs = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "delete"
+                                            iconName: "delete"
                                             text: qsTr("Confirm Move to Trash")
                                             subtext: qsTr("Ask before moving files to the trash")
                                             checked: AppController.confirmMoveToTrash
-                                            onToggled: checked => AppController.confirmMoveToTrash = checked
+                                            onToggled: AppController.confirmMoveToTrash = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "image"
+                                            iconName: "image"
                                             text: qsTr("Show Thumbnails")
                                             subtext: qsTr("Preview images and videos instead of generic icons")
                                             checked: AppController.thumbnailsEnabled
-                                            onToggled: val => AppController.thumbnailsEnabled = val
+                                            onToggled: AppController.thumbnailsEnabled = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "mouse"
+                                            iconName: "mouse"
                                             text: qsTr("Single-Click Activation")
                                             subtext: qsTr("Single click opens files; hover over items to select")
                                             checked: AppController.singleClick
-                                            onToggled: val => AppController.singleClick = val
+                                            onToggled: AppController.singleClick = checked
                                         }
 
                                         ToggleRow {
                                             last: true
-                                            icon: "pan_tool_alt"
+                                            iconName: "pan_tool_alt"
                                             text: qsTr("Drag to Scroll")
                                             subtext: qsTr("Left-drag scrolls, right-drag selects. Off: left-drag selects, right-drag scrolls")
                                             checked: AppController.dragToScroll
-                                            onToggled: val => AppController.dragToScroll = val
+                                            onToggled: AppController.dragToScroll = checked
                                         }
                                     }
 
@@ -696,11 +696,11 @@ MouseArea {
                                         ToggleRow {
                                             first: true
                                             last: !PapirusWatcher.enabled
-                                            icon: "folder_special"
+                                            iconName: "folder_special"
                                             text: qsTr("Papirus Folder Colours")
                                             subtext: qsTr("Follow papirus-folders and reload icons when the folder colour changes")
                                             checked: PapirusWatcher.enabled
-                                            onToggled: val => PapirusWatcher.enabled = val
+                                            onToggled: PapirusWatcher.enabled = checked
                                         }
 
                                         ConnectedRect {
@@ -905,11 +905,11 @@ MouseArea {
 
                                         ToggleRow {
                                             last: true
-                                            icon: "cloud"
+                                            iconName: "cloud"
                                             text: qsTr("Show Network Section")
                                             subtext: qsTr("Display remote servers and network locations in sidebar")
                                             checked: AppController.showNetworkSection
-                                            onToggled: val => AppController.showNetworkSection = val
+                                            onToggled: AppController.showNetworkSection = checked
                                         }
                                     }
 
@@ -944,19 +944,19 @@ MouseArea {
 
                                         ToggleRow {
                                             last: true
-                                            icon: "folder"
+                                            iconName: "folder"
                                             text: qsTr("Folders First")
                                             subtext: qsTr("Always display folders above files when sorting")
                                             checked: AppController.showDirsFirst
-                                            onToggled: val => AppController.showDirsFirst = val
+                                            onToggled: AppController.showDirsFirst = checked
                                         }
 
                                         ToggleRow {
-                                            icon: "match_case"
+                                            iconName: "match_case"
                                             text: qsTr("Case-Sensitive Sorting")
                                             subtext: qsTr("Sort uppercase names before lowercase ones instead of mixing them")
                                             checked: AppController.caseSensitiveSort
-                                            onToggled: checked => AppController.caseSensitiveSort = checked
+                                            onToggled: AppController.caseSensitiveSort = checked
                                         }
 
                                     }
@@ -1007,66 +1007,66 @@ MouseArea {
                                         // Secondary Code Editor Toggle
                                         ToggleRow {
                                             first: true
-                                            icon: "code"
+                                            iconName: "code"
                                             text: qsTr("Secondary Code Editor")
                                             subtext: qsTr("Show detected editor like VS Code or VSCodium under Open")
                                             checked: AppController.menuShowSecondaryEditor
-                                            onToggled: val => AppController.menuShowSecondaryEditor = val
+                                            onToggled: AppController.menuShowSecondaryEditor = checked
                                         }
 
                                         // Upload Online Toggle
                                         ToggleRow {
-                                            icon: "cloud_upload"
+                                            iconName: "cloud_upload"
                                             text: qsTr("Upload Online")
                                             subtext: qsTr("Upload directly to Catbox and Litterbox")
                                             checked: AppController.menuShowUploadOnline
-                                            onToggled: val => AppController.menuShowUploadOnline = val
+                                            onToggled: AppController.menuShowUploadOnline = checked
                                         }
 
                                         // Send To Submenu Toggle
                                         ToggleRow {
-                                            icon: "send"
+                                            iconName: "send"
                                             text: qsTr("Send To Submenu")
                                             subtext: qsTr("Include sharing destinations and external targets")
                                             checked: AppController.menuShowSendTo
-                                            onToggled: val => AppController.menuShowSendTo = val
+                                            onToggled: AppController.menuShowSendTo = checked
                                         }
 
                                         // Compress & Archive Toggle
                                         ToggleRow {
-                                            icon: "archive"
+                                            iconName: "archive"
                                             text: qsTr("Compress & Archive")
                                             subtext: qsTr("Archive presets and extraction tools")
                                             checked: AppController.menuShowCompress
-                                            onToggled: val => AppController.menuShowCompress = val
+                                            onToggled: AppController.menuShowCompress = checked
                                         }
 
                                         // Create Symlink Toggle
                                         ToggleRow {
-                                            icon: "link"
+                                            iconName: "link"
                                             text: qsTr("Symlinks")
                                             subtext: qsTr("Show Create Symlink and Paste as Symlink")
                                             checked: AppController.menuShowSymlink
-                                            onToggled: val => AppController.menuShowSymlink = val
+                                            onToggled: AppController.menuShowSymlink = checked
                                         }
 
                                         // Open in Terminal Toggle
                                         ToggleRow {
-                                            icon: "terminal"
+                                            iconName: "terminal"
                                             text: qsTr("Open in Terminal")
                                             subtext: qsTr("Launch default terminal emulator in directory")
                                             checked: AppController.menuShowTerminal
-                                            onToggled: val => AppController.menuShowTerminal = val
+                                            onToggled: AppController.menuShowTerminal = checked
                                         }
 
                                         // Permanent Delete Toggle
                                         ToggleRow {
                                             last: true
-                                            icon: "delete"
+                                            iconName: "delete"
                                             text: qsTr("Delete Actions")
                                             subtext: qsTr("Show Move to Trash and Delete Permanently")
                                             checked: AppController.menuShowDelete
-                                            onToggled: val => AppController.menuShowDelete = val
+                                            onToggled: AppController.menuShowDelete = checked
                                         }
                                     }
 
