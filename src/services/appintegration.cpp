@@ -445,7 +445,12 @@ void AppIntegration::runExecutable(const QString& filePath, bool inTerminal) con
 }
 
 void AppIntegration::openNewWindow(const QString& path) const {
-    process::spawn(QCoreApplication::applicationFilePath(), path.isEmpty() ? QStringList() : QStringList { path });
+    // --new-window: the new window shows just this folder and leaves this
+    // window's saved tabs alone.
+    QStringList args { QStringLiteral("--new-window") };
+    if (!path.isEmpty())
+        args << path;
+    process::spawn(QCoreApplication::applicationFilePath(), args);
 }
 
 QString AppIntegration::scriptsFolderPath() const {
