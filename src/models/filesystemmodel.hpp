@@ -17,6 +17,7 @@
 
 class KCoreDirLister;
 class KJob;
+class QFileSystemWatcher;
 
 namespace atlas {
 
@@ -124,6 +125,9 @@ Q_SIGNALS:
 
 private:
     void openListing();
+    [[nodiscard]] bool isRecentMode() const;
+    void loadRecent();
+    void applyRecent(const KFileItemList& items);
     void setLoading(bool loading);
     void setError(const QString& error);
     void clearEntries();
@@ -163,6 +167,8 @@ private:
     QList<FileSystemEntry*> m_rows;
     bool m_rebuildPending = false;
     QPointer<KJob> m_sizeJob;
+    QFileSystemWatcher* m_recentWatcher = nullptr;
+    quint64 m_recentGeneration = 0;
     quint64 m_countGeneration = 0;
 };
 

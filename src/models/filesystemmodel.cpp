@@ -3,12 +3,14 @@
 #include "filesystementry.hpp"
 #include "util/format.hpp"
 #include "util/paths.hpp"
+#include "util/recent.hpp"
 
 #include <KCoreDirLister>
 #include <KIO/DirectorySizeJob>
 #include <KIO/Job>
 #include <QCollator>
 #include <QDir>
+#include <QFileSystemWatcher>
 #include <QFutureWatcher>
 #include <QTimer>
 #include <QUrlQuery>
@@ -195,6 +197,10 @@ int FileSystemModel::findFirstIndexByPrefix(const QString& prefix, int startInde
 void FileSystemModel::refresh() {
     if (m_listUrl.isEmpty())
         return;
+    if (isRecentMode()) {
+        loadRecent();
+        return;
+    }
     // A rescan reports only what changed, so the view doesn't flash.
     m_lister->updateDirectory(m_listUrl);
     for (const QString& path : std::as_const(m_expanded))
@@ -254,6 +260,26 @@ void FileSystemModel::openListing() {
         startDirectorySize();
         return;
     }
+    if (isRecentMode()) {
+        m_lister->stop();
+        m_listUrl = QUrl(QStringLiteral("recent:///"));
+        if (!m_recentWatcher) {
+            m_recentWatcher = new QFileSystemWatcher(this);
+            connect(m_recentWatcher, &QFileSystemWatcher::fileChanged, this, [this] {
+                // Editors replace the file, which drops it from the watch.
+                if (!m_recentWatcher->files().contains(recent::storePath()))
+                    m_recentWatcher->addPath(recent::storePath());
+                if (isRecentMode())
+                    loadRecent();
+            });
+        }
+        if (!m_recentWatcher->files().contains(recent::storePath()))
+            m_recentWatcher->addPath(recent::storePath());
+        setLoading(true);
+        loadRecent();
+        startDirectorySize();
+        return;
+    }
     if (m_isSearching) {
         QUrl url(QStringLiteral("filenamesearch:/"));
         QUrlQuery query;
@@ -267,6 +293,63 @@ void FileSystemModel::openListing() {
     setLoading(true);
     m_lister->openUrl(m_listUrl);
     startDirectorySize();
+}
+
+bool FileSystemModel::isRecentMode() const {
+    return !m_isSearching && paths::isRecent(m_path);
+}
+
+void FileSystemModel::loadRecent() {
+    const quint64 generation = ++m_recentGeneration;
+    auto* watcher = new QFutureWatcher<KFileItemList>(this);
+    connect(watcher, &QFutureWatcher<KFileItemList>::finished, this, [this, watcher, generation] {
+        watcher->deleteLater();
+        if (generation != m_recentGeneration || !isRecentMode())
+            return;
+        applyRecent(watcher->result());
+        setLoading(false);
+    });
+    watcher->setFuture(QtConcurrent::run([] {
+        KFileItemList items;
+        for (const QString& path : recent::paths())
+            items.append(KFileItem(QUrl::fromLocalFile(path)));
+        return items;
+    }));
+}
+
+// Recent files aren't sorted, so the folder list keeps the file's order.
+void FileSystemModel::applyRecent(const KFileItemList& items) {
+    const QUrl dir = normalize(m_listUrl);
+    const QList<FileSystemEntry*> old = m_dirs.value(dir);
+    QSet<FileSystemEntry*> kept;
+    QList<FileSystemEntry*> ordered;
+    QList<FileSystemEntry*> added;
+    for (const KFileItem& item : items) {
+        const QUrl key = normalize(item.url());
+        FileSystemEntry* entry = m_byUrl.value(key);
+        if (entry) {
+            if (entry->item().time(KFileItem::ModificationTime) != item.time(KFileItem::ModificationTime) || entry->item().size() != item.size())
+                entry->setItem(item);
+        } else {
+            entry = new FileSystemEntry(item, dir, this);
+            m_byUrl.insert(key, entry);
+            added.append(entry);
+        }
+        kept.insert(entry);
+        ordered.append(entry);
+    }
+    QList<FileSystemEntry*> gone;
+    for (FileSystemEntry* e : old) {
+        if (!kept.contains(e)) {
+            m_byUrl.remove(normalize(e->url()));
+            gone.append(e);
+        }
+    }
+    m_dirs.insert(dir, ordered);
+    countFolders(added);
+    rebuild();
+    for (FileSystemEntry* e : gone)
+        e->deleteLater();
 }
 
 void FileSystemModel::clearEntries() {
