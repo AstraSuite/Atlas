@@ -2,6 +2,7 @@
 
 #include "services/catboxuploader.hpp"
 #include "services/tasklog.hpp"
+#include "promptservice.hpp"
 #include "util/paths.hpp"
 #include "util/process.hpp"
 #include "util/qthelpers.hpp"
@@ -128,8 +129,9 @@ void FileOperations::finished(bool success, const QString& message, bool log) {
 // ---- Jobs ----
 
 void FileOperations::track(KJob* job, const QString& status, std::function<void(KJob*)> done) {
-    // No widget dialogs: conflicts are auto-renamed and errors reported here.
-    job->setUiDelegate(nullptr);
+    // Conflicts and other questions go to Atlas's prompts (PromptService);
+    // errors are reported here.
+    attachPrompts(job);
     m_jobs.append(job);
     auto* p = progress();
     p->setRunning(true);
@@ -518,7 +520,12 @@ void FileOperations::copyImpl(const QStringList& sources, const QString& destina
     }
 
     auto* job = KIO::copy(toUrls(sources), paths::toUrl(destinationDir), KIO::HideProgressInfo);
-    job->setAutoRename(true);
+    // Duplicating into the same folder names the copies "name (1)" and so on;
+    // any other clash asks.
+    const bool sameFolder = std::all_of(sources.begin(), sources.end(), [&](const QString& s) {
+        return normalized(paths::toUrl(s).adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash)) == normalized(paths::toUrl(destinationDir));
+    });
+    job->setAutoRename(sameFolder);
     QSet<QUrl> top;
     for (const QString& s : sources)
         top.insert(normalized(paths::toUrl(s)));
@@ -625,7 +632,7 @@ void FileOperations::moveImpl(const QStringList& rawSources, const QString& dest
                 QStringList all = moved;
                 if (ok) {
                     auto* del = KIO::del(toUrls(pending), KIO::HideProgressInfo);
-                    del->setUiDelegate(nullptr);
+                    attachPrompts(del);
                     all += pending;
                 }
                 if (!all.isEmpty())
@@ -636,7 +643,6 @@ void FileOperations::moveImpl(const QStringList& rawSources, const QString& dest
     }
 
     auto* job = KIO::move(toUrls(sources), paths::toUrl(destinationDir), KIO::HideProgressInfo);
-    job->setAutoRename(true);
     QSet<QUrl> top;
     for (const QString& s : sources)
         top.insert(normalized(paths::toUrl(s)));
