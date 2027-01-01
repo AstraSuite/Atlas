@@ -321,14 +321,14 @@ Item {
                     event.accepted = true;
                     return;
                 } else if (event.key === Qt.Key_Slash) {
-                    if (typeof navBar !== "undefined" && navBar) {
-                        navBar.openSearch("");
+                    if (typeof footerSearch !== "undefined" && footerSearch) {
+                        footerSearch.open("");
                     }
                     event.accepted = true;
                     return;
                 } else if (event.key === Qt.Key_Backspace) {
-                    if (root.model && root.model.isSearching && typeof navBar !== "undefined" && navBar) {
-                        navBar.closeSearch();
+                    if (root.model && root.model.isSearching && typeof footerSearch !== "undefined" && footerSearch) {
+                        footerSearch.close();
                         event.accepted = true;
                         return;
                     }
@@ -343,7 +343,11 @@ Item {
                 let ch = event.text;
                 let code = ch.charCodeAt(0);
                 if (code >= 32 && ch !== ' ') {
-                    root.handleTypeAhead(ch);
+                    // Typing filters the folder, as in caelestia-shell\'s file dialog.
+                    if (typeof footerSearch !== "undefined" && footerSearch)
+                        footerSearch.open(ch);
+                    else
+                        root.handleTypeAhead(ch);
                     event.accepted = true;
                     return;
                 }

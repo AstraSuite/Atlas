@@ -123,6 +123,24 @@ ApplicationWindow {
                 borderTop: chromeTop.height
                 borderBottom: statusBar.height
             }
+
+            BlobRect {
+                id: searchBg
+
+                x: sidebar.width + searchWrapper.x + footerSearch.x - Tokens.padding.large
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: statusBar.height - (searchWrapper.open ? 0 : searchWrapper.realHeight + 5)
+
+                implicitWidth: footerSearch.width + Tokens.padding.large * 2
+                implicitHeight: searchWrapper.realHeight
+                group: blobGroup
+                radius: Tokens.rounding.largeIncreased
+                deformScale: 0.00003
+
+                Behavior on anchors.bottomMargin {
+                    Anim {}
+                }
+            }
         }
 
         RowLayout {
@@ -231,9 +249,6 @@ ApplicationWindow {
                             }
                         }
 
-                        onSearchRequested: query => {
-                            splitContainer.searchQuery = query;
-                        }
                     }
 
                     TabBar {
@@ -263,6 +278,7 @@ ApplicationWindow {
                         Layout.fillHeight: true
                         activeTab: TabManager.currentTab
                         zoomSize: statusBar.zoomLevel
+                        searchQuery: footerSearch.text
 
                         onItemContextMenu: (item, x, y) => {
                             contextMenu.targetItem = item;
@@ -319,6 +335,44 @@ ApplicationWindow {
                         targetPath: splitContainer.currentSelectedPath
                         onPreviewClicked: path => {
                             mediaViewerModal.openFile(path, splitContainer.activeModel);
+                        }
+                    }
+                }
+
+                // caelestia-shell's footer search: it rises out of the frame
+                // under the file view while there's a query.
+                Item {
+                    id: searchWrapper
+
+                    readonly property bool open: footerSearch.text.length > 0 || footerSearch.activeFocus
+                    readonly property int realHeight: footerSearch.implicitHeight + footerSearch.anchors.topMargin + Tokens.padding.extraSmall
+
+                    Layout.fillWidth: true
+                    Layout.rightMargin: previewPanel.width
+                    clip: true
+                    implicitHeight: open ? realHeight : 0
+                    opacity: open ? 1 : 0
+
+                    FooterSearch {
+                        id: footerSearch
+
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.top: parent.top
+                        anchors.topMargin: Tokens.padding.medium
+                        results: splitContainer
+
+                        transform: Matrix4x4 {
+                            matrix: searchBg.deformMatrix
+                        }
+                    }
+
+                    Behavior on implicitHeight {
+                        Anim {}
+                    }
+
+                    Behavior on opacity {
+                        Anim {
+                            type: Anim.DefaultEffects
                         }
                     }
                 }
@@ -928,7 +982,7 @@ ApplicationWindow {
 
         AppShortcut {
             actionId: "nav.search"
-            onActivated: navBar.openSearch()
+            onActivated: footerSearch.open("")
         }
 
         AppShortcut {
