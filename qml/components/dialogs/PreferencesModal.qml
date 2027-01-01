@@ -273,11 +273,19 @@ MouseArea {
                         }
                     }
 
+                    // The pages sit in a lower container, apart from the rail.
+                    StyledRect {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        radius: Tokens.rounding.large
+                        color: Colours.tPalette.m3surfaceContainerLow
+                        ttyFrame: true
+
                     // Sliding Content Area
                     Item {
                         id: contentArea
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
+                        anchors.fill: parent
+                        anchors.margins: Tokens.padding.large
                         clip: true
 
                         Column {
@@ -1167,6 +1175,7 @@ MouseArea {
                                 }
                             }
                         }
+                    }
                     }
                     }
 
