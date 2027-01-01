@@ -47,13 +47,20 @@ jobs:
       - name: Build
         run: cmake --build build
 
+      # Started as installed, away from the build folder: there its on-disk
+      # QML module can hide problems a packaged Atlas has (#122).
+      - name: Install
+        run: DESTDIR="$RUNNER_TEMP/pkg" cmake --install build
+
       - name: Start without QML errors
         run: |
           set -o pipefail
+          cd "$RUNNER_TEMP"
           QT_QPA_PLATFORM=offscreen QT_LOGGING_TO_CONSOLE=1 \
-            timeout 20 ./build/atlas "$HOME" > run.log 2>&1 || true
+            timeout 20 "$RUNNER_TEMP/pkg/usr/local/bin/atlas" "$HOME" > "$GITHUB_WORKSPACE/run.log" 2>&1 || true
+          cd "$GITHUB_WORKSPACE"
 
-          if grep -aiE '\.qml:[0-9]+.*(error|is not a type|Cannot |Unable to assign|TypeError)|binding loop' run.log; then
+          if grep -aiE '\.qml:[0-9]+.*(error|is not a type|is ambiguous|Cannot |Unable to assign|TypeError)|binding loop|failed to load component' run.log; then
             echo "::error::QML errors on startup, see the matches above"
             exit 1
           fi
