@@ -31,6 +31,7 @@ set(ATLAS_RESOURCES
     assets/fonts/GoogleSansFlex.ttf
     assets/fonts/MaterialSymbolsRounded.ttf
     assets/material_icons.txt
+    assets/nerd_symbols.codepoints
     assets/atlas.png
     assets/atlas.svg
     assets/runner/assets/default_200_percent/200-offline-sprite.png
