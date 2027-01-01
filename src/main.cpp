@@ -3,6 +3,7 @@
 #include "providers/thumbnailprovider.hpp"
 #include "services/promptservice.hpp"
 #include "util/qthelpers.hpp"
+#include "util/stderrfilter.hpp"
 
 #include <QApplication>
 #include <QtQml/qqmlextensionplugin.h>
@@ -15,6 +16,7 @@ Q_IMPORT_QML_PLUGIN(AtlasShapesPlugin)
 int main(int argc, char** argv) {
     const QString version = QStringLiteral(ATLAS_VERSION);
     atlas::cli::parse(argc, argv, version);
+    atlas::stderrfilter::install();
     atlas::native::preApplicationSetup();
 
     // A QApplication rather than a QGuiApplication: KIO's widget-side jobs
