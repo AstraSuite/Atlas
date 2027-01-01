@@ -638,11 +638,12 @@ ApplicationWindow {
                 }
             }
 
+            // By path: places hidden from the sidebar have no row to point at.
             onAccepted: (idx, name, iconName) => {
-                PlacesModel.updatePlace(idx, name, iconName);
+                PlacesModel.updatePlaceByPath(placePath, name, iconName);
             }
             onRemoveRequested: idx => {
-                PlacesModel.removeBookmark(idx);
+                PlacesModel.removePlaceByPath(placePath);
             }
         }
 
