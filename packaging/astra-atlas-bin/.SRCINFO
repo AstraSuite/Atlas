@@ -19,6 +19,7 @@ pkgbase = astra-atlas-bin
 	depends = qt6-svg
 	depends = solid
 	optdepends = qt6-webengine: viewing PDFs inside Atlas (QtPdf)
+	optdepends = qmltermwidget: the terminal panel under the files
 	optdepends = caelestia-cli: dynamic color scheme syncing with Caelestia
 	optdepends = exiv2: editing the EXIF comment of a photo
 	optdepends = ffmpeg: integrated video and audio manipulation

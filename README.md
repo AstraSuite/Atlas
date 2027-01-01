@@ -34,6 +34,7 @@ sudo pacman -S --needed cmake qt6-base qt6-declarative qt6-multimedia qt6-shader
 ### Optional Dependencies
 
 - `qt6-webengine` (for QtPdf): viewing PDFs inside Atlas; without it they open in their own app
+- `qmltermwidget`: the terminal panel under the files (F4); without it F4 opens your terminal app
 - `kio-extras`: SFTP, SMB and other network locations, phones over MTP, more thumbnail types,
   and browsing archives inside Atlas
 - `udisks2`: mounting and ejecting external drives

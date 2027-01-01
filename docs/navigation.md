@@ -106,3 +106,21 @@ it drags all selected items, or only that one if it wasn't selected.
 view mode. `F3` splits the current tab into two panes, each with its own model and view;
 `Ctrl+W` closes the focused pane first, then the tab. Tabs are restored at startup when
 *restore tabs* is on, from `session/tabPaths` and `session/currentTab`.
+
+## Terminal panel
+
+`F4` (or `` Ctrl+` ``) opens a terminal under the files, in the current folder, when
+[qmltermwidget](https://github.com/Swordfish90/qmltermwidget) is installed; without it, `F4`
+opens your terminal app. `Shift+F4` always opens the terminal app.
+
+- The shell follows the file view: moving to another local folder sends it a quoted `cd`, but
+  only while it's idle at a prompt, and only for shells (sh, bash, zsh, fish and the like).
+- Drag the panel's top edge to resize it. `exit` or `Ctrl+D` closes it; the next `F4` starts a
+  fresh shell.
+- `Ctrl+Shift+C` and `Ctrl+Shift+V` copy and paste. While the terminal has focus, Atlas's own
+  shortcuts stand aside, so `Ctrl+C`, `Delete`, `Esc` and the rest reach the shell.
+- **Preferences → Scripts & Tools → Terminal Panel** sets what it runs: empty for your login
+  shell, a shell (`fish`, `zsh -l`), or any command (`tmux new -A -s files`). A command with
+  shell syntax (`;`, `&&`, `$VAR`) runs through `sh -c`.
+- Its colours come from Atlas's palette, with Caelestia's terminal colours when the scheme has
+  them. A theme change reaches it after Atlas restarts.
