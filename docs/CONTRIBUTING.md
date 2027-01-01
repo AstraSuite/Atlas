@@ -20,6 +20,8 @@ The binary lands in `build/atlas`. `CMakeLists.txt` globs the sources: every `.c
 `atlas` QML module, so a new file only needs a re-run of `cmake -B build`. Header basenames
 must be unique across `src/`, because qmltyperegistrar includes headers by file name.
 
+Run the tests with `ctest --test-dir build`.
+
 ## Running your build
 
 ```sh
