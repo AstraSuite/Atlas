@@ -71,9 +71,9 @@ ConnectedRect {
         }
 
         // Key chips (click a chip to remove that binding)
-        Flow {
+        // Side by side, so extra bindings widen the row instead of growing it.
+        Row {
             Layout.alignment: Qt.AlignVCenter
-            Layout.maximumWidth: Math.max(120, root.width * 0.3)
             spacing: 4
             visible: root.sequences.length > 0
 
