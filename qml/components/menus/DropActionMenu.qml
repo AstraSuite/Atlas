@@ -131,7 +131,7 @@ MouseArea {
                             Layout.fillWidth: true
 
                             radius: Tokens.rounding.small
-                            color: !Colours.tty && (itemHover.containsMouse) ? Colours.tPalette.m3surfaceContainerHigh : "transparent"
+                            color: "transparent"
 
                             TtyMenuRow {
                                 anchors.fill: parent
@@ -171,11 +171,10 @@ MouseArea {
                                 }
                             }
 
-                            MouseArea {
+                            StateLayer {
                                 id: itemHover
-                                anchors.fill: parent
                                 hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
+                                stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                                 onClicked: {
                                     root.executeAction(menuItem.modelData.action);
                                 }
