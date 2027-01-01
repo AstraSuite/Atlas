@@ -14,6 +14,8 @@ StyledTextField {
 
     // Where Enter and the arrows send the keyboard: the split view container.
     property Item results
+    // Off: filter the open folder. On: search its subfolders too.
+    property bool subfolders: false
 
     function open(initial: string): void {
         if (initial)
@@ -35,7 +37,8 @@ StyledTextField {
     implicitWidth: Math.max(Tokens.sizes.fileDialog.minSearchWidth, parent.width * 0.7)
     radius: Tokens.rounding.small
     verticalPadding: Tokens.padding.small
-    placeholderText: qsTr("Search")
+    placeholderText: subfolders ? qsTr("Search this folder and its subfolders") : qsTr("Search this folder")
+    rightPadding: horizontalPadding + subfoldersButton.width + Tokens.spacing.small
     persistentSelection: true
 
     Keys.onReturnPressed: {
@@ -71,6 +74,35 @@ StyledTextField {
     onTextChanged: {
         if (!text && activeFocus)
             focusResults();
+    }
+
+    IconButton {
+        id: subfoldersButton
+
+        anchors.right: parent.right
+        anchors.rightMargin: Tokens.padding.extraSmall
+        anchors.verticalCenter: parent.verticalCenter
+
+        // Fits inside the field's outline.
+        implicitHeight: {
+            const h = root.height - Tokens.padding.small - Tokens.padding.extraSmall;
+            return h - (h % 2);
+        }
+
+        type: IconButton.Tonal
+        isToggle: true
+        checked: root.subfolders
+        icon: "account_tree"
+        font: Tokens.font.icon.builders.small.scale(0.85).build()
+        onClicked: {
+            root.subfolders = !root.subfolders;
+            root.forceActiveFocus();
+        }
+
+        StyledToolTip {
+            text: root.subfolders ? qsTr("Searching subfolders too") : qsTr("Search subfolders too")
+            visible: subfoldersButton.hovered
+        }
     }
 
     // The filter belongs to the folder it was typed in.
