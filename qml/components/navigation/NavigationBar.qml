@@ -212,6 +212,7 @@ StyledRect {
 
                 anchors.fill: parent
                 anchors.margins: Tokens.padding.extraSmall
+                anchors.rightMargin: Tokens.padding.extraSmall + editButton.width + Tokens.spacing.extraSmall
                 implicitHeight: pathComponents.implicitHeight
                 clip: pathComponents.width > width
 
@@ -342,11 +343,34 @@ StyledRect {
             }
             }
 
+            // Edit button (B): opens the editor; while editing it confirms.
+            IconButton {
+                id: editButton
+
+                anchors.right: parent.right
+                anchors.rightMargin: Tokens.padding.extraSmall
+                anchors.verticalCenter: parent.verticalCenter
+                implicitHeight: {
+                    const h = location.height - Tokens.padding.extraSmall * 2;
+                    return h - (h % 2);
+                }
+
+                type: root.isEditingPath ? IconButton.Filled : IconButton.Text
+                isRound: true
+                icon: root.isEditingPath ? "check" : "edit"
+                font: Tokens.font.icon.small
+                onClicked: root.isEditingPath ? root.commitPath() : root.openAddressEdit()
+
+                StyledToolTip {
+                    text: root.isEditingPath ? qsTr("Go to location (Enter)") : qsTr("Edit path (%1)").arg(addressHint.keys)
+                    visible: editButton.hovered
+                }
+            }
             // Editable Address Bar
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Tokens.padding.small
-                anchors.rightMargin: Tokens.padding.small
+                anchors.leftMargin: Tokens.padding.medium
+                anchors.rightMargin: Tokens.padding.extraSmall + editButton.width + Tokens.spacing.small
                 visible: root.isEditingPath
                 spacing: Tokens.spacing.small
 
@@ -471,58 +495,18 @@ StyledRect {
                     }
                 }
 
-                // Clear Button
                 IconButton {
-                    id: clearPathHover
+                    id: cancelEditButton
 
-                    implicitWidth: 22
-                    implicitHeight: 22
                     type: IconButton.Text
                     isRound: true
-                    icon: "backspace"
+                    icon: "close"
                     font: Tokens.font.icon.small
-                    onClicked: {
-                        pathInput.text = "";
-                        root.updateSuggestions();
-                    }
+                    onClicked: root.cancelAddressEdit()
 
                     StyledToolTip {
-                        text: qsTr("Clear")
-                        visible: clearPathHover.hovered
-                    }
-                }
-
-                // Dropdown Chevron
-                IconButton {
-                    implicitWidth: 22
-                    implicitHeight: 22
-                    type: IconButton.Text
-                    isRound: true
-                    icon: root.showSuggestions ? "expand_less" : "expand_more"
-                    font: Tokens.font.icon.small
-                    onClicked: {
-                        root.showSuggestions = !root.showSuggestions;
-                        if (root.showSuggestions) root.updateSuggestions();
-                    }
-                }
-
-                // Accept Button
-                IconButton {
-                    id: acceptPathHover
-
-                    implicitWidth: 22
-                    implicitHeight: 22
-                    type: IconButton.Text
-                    isRound: true
-                    icon: "check"
-                    font: Tokens.font.icon.small
-                    onClicked: {
-                        root.commitPath();
-                    }
-
-                    StyledToolTip {
-                        text: qsTr("Go to location")
-                        visible: acceptPathHover.hovered
+                        text: qsTr("Cancel (Esc)")
+                        visible: cancelEditButton.hovered
                     }
                 }
             }
@@ -678,6 +662,12 @@ StyledRect {
             disabled: false
             onClicked: root.preferencesRequested()
         }    }
+    function cancelAddressEdit() {
+        showSuggestions = false;
+        isEditingPath = false;
+        focusResultsView();
+    }
+
     function openAddressEdit() {
         isEditingPath = true;
         pathInput.forceActiveFocus();
