@@ -349,7 +349,7 @@ void AppIntegration::openWithApp(const QString& execLine, const QString& filePat
 
 void AppIntegration::openInTerminal(const QString& directoryPath) const {
     const QUrl url = paths::toUrl(directoryPath);
-    process::spawn(process::terminal(), {}, url.isLocalFile() ? url.toLocalFile() : paths::home());
+    process::openTerminal(url.isLocalFile() ? url.toLocalFile() : paths::home());
 }
 
 bool AppIntegration::isRunnable(const QString& filePath) const {
@@ -371,7 +371,7 @@ void AppIntegration::runExecutable(const QString& filePath, bool inTerminal) con
     const QString target = paths::cleanPath(filePath);
     const QString working = paths::parent(target);
     if (inTerminal)
-        process::spawn(process::terminal(), { QStringLiteral("-e"), target }, working);
+        process::openTerminal(working, { target });
     else
         process::spawn(target, {}, working);
 }

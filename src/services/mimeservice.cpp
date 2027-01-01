@@ -58,8 +58,9 @@ QVariantMap MimeService::toMap(const KService::Ptr& service) {
 void MimeService::launch(const KService::Ptr& service, const QList<QUrl>& urls) {
     if (!service)
         return;
-    if (service->terminal()) {
-        // KIO would pick KDE's terminal; Atlas honours $TERMINAL first.
+    if (service->terminal() && !process::useKdeTerminal()) {
+        // KIO only knows KDE's terminal setting; without one, Atlas honours
+        // $TERMINAL and finds an installed terminal itself.
         QString exec = service->exec();
         for (const char* code : { "%f", "%F", "%u", "%U", "%d", "%D", "%n", "%N", "%i", "%c", "%k", "%v", "%m" })
             exec.remove(QLatin1String(code));
@@ -68,7 +69,7 @@ void MimeService::launch(const KService::Ptr& service, const QList<QUrl>& urls) 
             return;
         for (const QUrl& url : urls)
             args.append(url.isLocalFile() ? url.toLocalFile() : url.toString());
-        process::spawn(process::terminal(), QStringList { QStringLiteral("-e") } + args);
+        process::openTerminal({}, args);
         return;
     }
     auto* job = new KIO::ApplicationLauncherJob(service);
