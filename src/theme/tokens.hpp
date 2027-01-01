@@ -312,7 +312,7 @@ private:
 
 class TokensSingleton : public QObject {
     Q_OBJECT
-    QML_ELEMENT
+    QML_NAMED_ELEMENT(Tokens)
     QML_SINGLETON
 
     Q_PROPERTY(atlas::config::RoundingTokens* rounding READ rounding CONSTANT)
