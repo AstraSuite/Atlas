@@ -61,7 +61,19 @@ void AnimDurationTokens::loadJson(const QJsonObject& json) {
     emit valuesChanged();
 }
 
+void FileDialogSizeTokens::loadJson(const QJsonObject& json) {
+    for (auto [key, member] : { std::pair { "initialWidth", &m_initialWidth }, { "initialHeight", &m_initialHeight }, { "minWidth", &m_minWidth },
+             { "minHeight", &m_minHeight }, { "minSearchWidth", &m_minSearchWidth }, { "itemWidth", &m_itemWidth },
+             { "sidebarWidth", &m_sidebarWidth } }) {
+        if (json.contains(QLatin1String(key)))
+            *member = json[QLatin1String(key)].toInt(*member);
+    }
+    emit valuesChanged();
+}
+
 void SizeTokens::loadJson(const QJsonObject& json) {
+    if (json.contains("fileDialog"))
+        m_fileDialog->loadJson(json["fileDialog"].toObject());
     if (json.contains("sidebar")) {
         auto sb = json["sidebar"].toObject();
         if (sb.contains("width")) {

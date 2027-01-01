@@ -292,22 +292,56 @@ private:
     int m_width = 230;
 };
 
+// The file dialog's sizes, with caelestia-shell's defaults.
+class FileDialogSizeTokens : public QObject {
+    Q_OBJECT
+    QML_ANONYMOUS
+
+#define TOKEN_PROP(name, defaultVal) \
+    Q_PROPERTY(int name READ name NOTIFY valuesChanged) \
+public: \
+    int name() const { return m_##name; } \
+private: \
+    int m_##name = defaultVal;
+
+    TOKEN_PROP(initialWidth, 1500)
+    TOKEN_PROP(initialHeight, 800)
+    TOKEN_PROP(minWidth, 850)
+    TOKEN_PROP(minHeight, 480)
+    TOKEN_PROP(minSearchWidth, 400)
+    TOKEN_PROP(itemWidth, 140)
+    TOKEN_PROP(sidebarWidth, 230)
+
+#undef TOKEN_PROP
+
+public:
+    explicit FileDialogSizeTokens(QObject* parent = nullptr) : QObject(parent) {}
+    void loadJson(const QJsonObject& json);
+
+signals:
+    void valuesChanged();
+};
+
 class SizeTokens : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
 
     Q_PROPERTY(atlas::config::SidebarSizeTokens* sidebar READ sidebar CONSTANT)
+    Q_PROPERTY(atlas::config::FileDialogSizeTokens* fileDialog READ fileDialog CONSTANT)
 
 public:
     explicit SizeTokens(QObject* parent = nullptr)
         : QObject(parent)
-        , m_sidebar(new SidebarSizeTokens(this)) {}
+        , m_sidebar(new SidebarSizeTokens(this))
+        , m_fileDialog(new FileDialogSizeTokens(this)) {}
 
     SidebarSizeTokens* sidebar() const { return m_sidebar; }
+    FileDialogSizeTokens* fileDialog() const { return m_fileDialog; }
     void loadJson(const QJsonObject& json);
 
 private:
     SidebarSizeTokens* m_sidebar = nullptr;
+    FileDialogSizeTokens* m_fileDialog = nullptr;
 };
 
 class TokensSingleton : public QObject {
