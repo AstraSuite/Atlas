@@ -578,7 +578,7 @@ MouseArea {
                                             IconButton {
                                                 visible: detailRow.isCommentRow
                                                 icon: "edit"
-                                                type: ButtonBase.Standard
+                                                type: IconButton.Text
                                                 implicitWidth: 26
                                                 implicitHeight: 26
                                                 Layout.alignment: Qt.AlignVCenter
@@ -640,7 +640,7 @@ MouseArea {
 
                                             IconButton {
                                                 icon: "close"
-                                                type: ButtonBase.Standard
+                                                type: IconButton.Text
                                                 implicitWidth: 26
                                                 implicitHeight: 26
                                                 Layout.alignment: Qt.AlignVCenter
