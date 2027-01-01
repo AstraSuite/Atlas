@@ -361,7 +361,7 @@ MouseArea {
                         if (root.customActions && root.customActions.length > 0) {
                             for (let i = 0; i < root.customActions.length; ++i) {
                                 let ca = root.customActions[i];
-                                blankList.push({ text: ca.name, icon: ca.icon || "play_arrow", action: "custom:" + ca.id });
+                                blankList.push({ text: ca.name, icon: ca.icon || "play_arrow", themeIcon: ca.themeIcon === true, action: "custom:" + ca.id });
                             }
                         }
 
