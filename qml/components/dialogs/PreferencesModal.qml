@@ -272,11 +272,11 @@ MouseArea {
                         currentIndex: root.currentCategory
                         pages: [
                             { label: qsTr("General"), icon: "tune" },
-                            { label: qsTr("View & Sorting"), icon: "grid_view" },
-                            { label: qsTr("Context Menu"), icon: "menu" },
-                            { label: qsTr("Scripts & Tools"), icon: "terminal" },
+                            { label: qsTr("View"), icon: "grid_view" },
+                            { label: qsTr("Menu"), icon: "menu" },
+                            { label: qsTr("Tools"), icon: "terminal" },
                             { label: qsTr("Shortcuts"), icon: "keyboard" },
-                            { label: qsTr("Places & Devices"), icon: "bookmarks" }
+                            { label: qsTr("Sidebar"), icon: "bookmarks" }
                         ]
                         onSelected: index => {
                             root.currentCategory = index;
