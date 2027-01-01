@@ -11,6 +11,7 @@ license=('GPL-3.0-only')
 depends=(
 	'gcc-libs'
 	'glibc'
+	'karchive'
 	'kbookmarks'
 	'kcoreaddons'
 	'kfilemetadata'
@@ -23,6 +24,7 @@ depends=(
 	'solid'
 )
 optdepends=(
+	'qt6-webengine: viewing PDFs inside Atlas (QtPdf)'
 	'caelestia-cli: dynamic color scheme syncing with Caelestia'
 	'exiv2: editing the EXIF comment of a photo'
 	'ffmpeg: integrated video and audio manipulation'
