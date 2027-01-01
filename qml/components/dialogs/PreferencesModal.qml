@@ -12,6 +12,14 @@ MouseArea {
 
     property bool expanded: false
     property int currentCategory: 0
+    readonly property int placesPage: 5
+
+    signal editPlaceRequested(int index, string name, string path, string iconName, bool isCustom)
+
+    function openPage(page: int): void {
+        currentCategory = page;
+        expanded = true;
+    }
 
     readonly property list<MenuItem> startupItems: [
         MenuItem {
@@ -256,7 +264,8 @@ MouseArea {
                             { label: qsTr("View & Sorting"), description: qsTr("Layouts, columns, dates"), icon: "grid_view" },
                             { label: qsTr("Context Menu"), description: qsTr("What right-click shows"), icon: "menu" },
                             { label: qsTr("Scripts & Tools"), description: qsTr("Custom actions"), icon: "terminal" },
-                            { label: qsTr("Shortcuts"), description: qsTr("Keyboard bindings"), icon: "keyboard" }
+                            { label: qsTr("Shortcuts"), description: qsTr("Keyboard bindings"), icon: "keyboard" },
+                            { label: qsTr("Places & Devices"), description: qsTr("Bookmarks and drives"), icon: "bookmarks" }
                         ]
                         onSelected: index => {
                             root.currentCategory = index;
@@ -274,7 +283,7 @@ MouseArea {
                         Column {
                             id: pagesRow
                             width: contentArea.width
-                            height: contentArea.height * 5
+                            height: contentArea.height * 6
                             y: -root.currentCategory * contentArea.height
 
                             Behavior on y {
@@ -1133,6 +1142,29 @@ MouseArea {
                                 id: shortcutsTab
                                 width: contentArea.width
                                 height: contentArea.height
+                            }
+
+                            // --- TAB 5: Places & Devices ---
+                            PlacesPage {
+                                id: placesPage
+                                width: contentArea.width
+                                height: contentArea.height
+                                onEditPlaceRequested: (idx, name, path, iconName, custom) => {
+                                    root.expanded = false;
+                                    root.editPlaceRequested(idx, name, path, iconName, custom);
+                                }
+
+                                Connections {
+                                    target: root
+                                    function onCurrentCategoryChanged() {
+                                        if (root.currentCategory === root.placesPage)
+                                            placesPage.refreshDevices();
+                                    }
+                                    function onExpandedChanged() {
+                                        if (root.expanded && root.currentCategory === root.placesPage)
+                                            placesPage.refreshDevices();
+                                    }
+                                }
                             }
                         }
                     }

@@ -172,7 +172,7 @@ ApplicationWindow {
                 }
 
                 onManagePlacesRequested: {
-                    placesManageModal.expanded = true;
+                    preferencesModal.openPage(preferencesModal.placesPage);
                 }
 
                 onConnectServerRequested: {
@@ -229,7 +229,7 @@ ApplicationWindow {
                         }
 
                         onManagePlacesRequested: {
-                            placesManageModal.expanded = true;
+                            preferencesModal.openPage(preferencesModal.placesPage);
                         }
 
                         onCreateNewFolder: {
@@ -624,20 +624,6 @@ ApplicationWindow {
             id: runFileModal
         }
 
-        // Places & Devices Management Modal
-        PlacesManageModal {
-            id: placesManageModal
-            onEditPlaceRequested: (idx, name, path, iconName, custom) => {
-                editPlaceModal.targetIndex = idx;
-                editPlaceModal.placeName = name;
-                editPlaceModal.placePath = path;
-                editPlaceModal.selectedIcon = iconName;
-                editPlaceModal.isCustom = custom;
-                editPlaceModal.reopenManager = true;
-                editPlaceModal.expanded = true;
-            }
-        }
-
         // Edit Place Modal
         EditPlaceModal {
             id: editPlaceModal
@@ -647,7 +633,7 @@ ApplicationWindow {
             onExpandedChanged: {
                 if (!expanded && reopenManager) {
                     reopenManager = false;
-                    placesManageModal.expanded = true;
+                    preferencesModal.openPage(preferencesModal.placesPage);
                 }
             }
 
@@ -722,7 +708,7 @@ ApplicationWindow {
                 FileOperations.emptyTrash();
             }
             onManageRequested: {
-                placesManageModal.expanded = true;
+                preferencesModal.openPage(preferencesModal.placesPage);
             }
         }
 
@@ -754,6 +740,15 @@ ApplicationWindow {
 
         // Preferences / Settings Modal
         PreferencesModal {
+            onEditPlaceRequested: (idx, name, path, iconName, custom) => {
+                editPlaceModal.targetIndex = idx;
+                editPlaceModal.placeName = name;
+                editPlaceModal.placePath = path;
+                editPlaceModal.selectedIcon = iconName;
+                editPlaceModal.isCustom = custom;
+                editPlaceModal.reopenManager = true;
+                editPlaceModal.expanded = true;
+            }
             id: preferencesModal
         }
 
@@ -807,7 +802,7 @@ ApplicationWindow {
 
         AppShortcut {
             actionId: "view.previewMedia"
-            active: !mediaViewerModal.expanded && !newItemModal.expanded && !editPlaceModal.expanded && !placesManageModal.expanded && !compressModal.expanded && !openWithModal.expanded && !preferencesModal.expanded && !mediaToolsModal.expanded && !runnerGameModal.isOpen && !vectorBloomOverlay.isOpen
+            active: !mediaViewerModal.expanded && !newItemModal.expanded && !editPlaceModal.expanded && !compressModal.expanded && !openWithModal.expanded && !preferencesModal.expanded && !mediaToolsModal.expanded && !runnerGameModal.isOpen && !vectorBloomOverlay.isOpen
             onActivated: {
                 let paths = splitContainer.selectedPaths;
                 if (paths && paths.length > 0) {
