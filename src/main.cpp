@@ -1,6 +1,7 @@
 #include "app/cli.hpp"
 #include "providers/iconprovider.hpp"
 #include "providers/thumbnailprovider.hpp"
+#include "services/promptservice.hpp"
 #include "util/qthelpers.hpp"
 
 #include <QApplication>
@@ -20,6 +21,8 @@ int main(int argc, char** argv) {
     // (service menus, open-with, error dialogs) need one. The UI is QML.
     QApplication app(argc, argv);
     atlas::native::setupApplication(version);
+    // KIO's questions (conflicts, host keys, SSL) in Atlas's QML, not widgets.
+    atlas::installKioPrompts();
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("icon"), new atlas::core::IconImageProvider());
