@@ -9,6 +9,8 @@ import atlas
 Item {
     id: root
 
+    // Distance from the window's bottom edge: clears the status bar.
+    property real bottomInset: 46
     property bool expanded: false
 
     Connections {
@@ -37,7 +39,7 @@ Item {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.rightMargin: Tokens.padding.large
-                anchors.bottomMargin: 46
+                anchors.bottomMargin: root.bottomInset
                 implicitWidth: 440
                 implicitHeight: 400
 

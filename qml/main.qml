@@ -606,6 +606,7 @@ ApplicationWindow {
         // Operations & Background Activity Modal
         OperationsModal {
             id: operationsModal
+            bottomInset: window.height - statusBar.mapToItem(null, 0, 0).y + Tokens.spacing.small
         }
 
         // Permanent Delete Confirmation Modal
