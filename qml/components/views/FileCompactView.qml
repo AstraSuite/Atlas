@@ -199,7 +199,7 @@ Item {
         bottomMargin: Tokens.padding.small
 
         cellWidth: Math.max(220, 200 + root.iconSize)
-        cellHeight: root.iconSize + 18
+        cellHeight: root.iconSize + 22
         flow: GridView.FlowTopToBottom
         clip: true
         focus: true
@@ -447,9 +447,17 @@ Item {
                 width: parent.width - 6
                 height: parent.height - 4
 
-                // Selected files are caelestia's primaryContainer pill.
-                radius: Tokens.rounding.full
-                color: Qt.alpha(folderDropArea.containsDrag ? Colours.palette.m3tertiaryContainer : Colours.palette.m3primaryContainer, compDelegate.isSelected || folderDropArea.containsDrag ? 1 : 0)
+                // Each file is a surfaceContainer tile, as caelestia's
+                // Nexus rows are; a selected one rounds into a
+                // primaryContainer pill.
+                radius: compDelegate.isSelected || folderDropArea.containsDrag ? Tokens.rounding.full : Tokens.rounding.medium
+                color: folderDropArea.containsDrag ? Colours.palette.m3tertiaryContainer : compDelegate.isSelected ? Colours.palette.m3primaryContainer : Colours.tPalette.m3surfaceContainer
+
+                Behavior on radius {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
 
                 Behavior on color {
                     CAnim {}
