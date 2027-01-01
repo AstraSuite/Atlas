@@ -1,23 +1,27 @@
 # File operations
 
-`FileOperations` (`src/bridge/fileoperations.rs`, with the blocking work in
-`src/core/fileops.rs`) does everything that changes
-files: copy, move, rename, create, trash, delete, archives and the clipboard. It owns the
+`FileOperations` (`src/services/fileoperations.cpp`) does everything that changes
+files, mostly through KIO jobs: copy, move, rename, create, trash, delete, archives and the clipboard. It owns the
 undo stack and the progress object the operations modal and status bar watch.
 
 ## Running an operation
 
-Long operations (copy, move, delete, archives) run on worker threads. They
-report through `FileOperationProgress` (`progress`, `statusText`, `running`) and finish with
-`operationFinished(success, message)`. `cancelOperation()` sets a flag that the copy loop
-checks between files.
+Long operations (copy, move, delete, trash) are KIO jobs; archives and the rsync and custom
+engines are processes. They report through `OperationProgress` (`progress`, `statusText`,
+`running`) and finish with `operationFinished(success, message)`. `cancelOperation()` kills
+the running job or process.
+
+When a copy or move meets a name that already exists, KIO asks through `PromptService`, and
+`KioPromptModal` shows both files side by side: rename (with a suggested name), replace,
+skip, or the same for every remaining conflict. Copying files into the folder they are
+already in renames the copies without asking.
 
 Copy and move have three engines, chosen in Preferences → General → File Transfers and
 saved as `preferences/transferEngine`:
 
 | Engine | Behaviour |
 |--------|-----------|
-| Standard | Atlas copies files itself, with byte-level progress. Symlinks are copied as links. A name that already exists gets ` (copy N)` appended. |
+| Standard | A KIO copy or move job, with byte-level progress, that works across every KIO location (SFTP, SMB, the trash). Symlinks are copied as links. |
 | Rsync | Runs `rsync -avh --progress --checksum` (with `--remove-source-files` for moves). Needs `rsync` installed. |
 | Custom | Runs the user's command (`preferences/customTransferCommand`) through `/bin/sh -c`, with `%F` replaced by the quoted sources and `%d` by the quoted destination folder, for example `cp -r --reflink=auto %F %d`. A non-zero exit fails the operation. |
 
@@ -42,7 +46,7 @@ Atlas uses the system clipboard so copy and paste work with other file managers:
 When the clipboard holds an image and no files (a screenshot, an image copied from a
 browser), `Ctrl+V` writes it as a PNG:
 
-1. The clipboard sync (`clipboardRead` in `native/qthelpers.cpp`) reads the image from `QMimeData::imageData()`, or from the
+1. The clipboard sync (`clipboardRead` in `src/util/qthelpers.cpp`) reads the image from `QMimeData::imageData()`, or from the
    first of `image/png`, `image/jpeg`, `image/bmp`, `image/gif`, `image/webp` that
    decodes, and keeps it PNG-encoded.
 2. `pasteImage(dir)` writes `image.png`, or `image (1).png`, `image (2).png` and so on,
@@ -53,9 +57,9 @@ browser), `Ctrl+V` writes it as a PNG:
 
 Trashing follows the [FreeDesktop trash spec](https://specifications.freedesktop.org/trash-spec/latest/):
 
-- `trash::for_source_file` (`src/core/trash.rs`) picks the trash for the file's volume: the home trash
+- `KIO::trash` picks the trash for the file's volume: the home trash
   (`~/.local/share/Trash`) for the home filesystem, `$topdir/.Trash/$uid` or
-  `$topdir/.Trash-$uid` on other mounts.
+  `$topdir/.Trash-$uid` on other mounts. The sidebar's Trash is KIO's `trash:/`.
 - Each file gets a `.trashinfo` with its original path and deletion date, so other file
   managers can restore it and Atlas can restore theirs.
 - Deleting from inside the trash deletes permanently.
@@ -78,7 +82,7 @@ moves it to the redo stack:
 Copies are only recorded with the standard engine, the only one that knows the name each
 copy got; rsync and custom commands may overwrite files. Permanent deletes can't be undone.
 
-Copy, move and trash finish on a worker thread, so undo and redo replay them through the
+Copy, move and trash finish asynchronously, so undo and redo replay them through the
 normal entry points. `m_replay` tells each operation, when it starts, whether it is an
 undo (record nothing), a redo (record it, keep the redo stack) or a new operation (record
 it and clear the redo stack).

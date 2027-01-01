@@ -2,11 +2,11 @@
 
 Atlas follows Material Design 3, with tokens and components derived from
 [Caelestia Shell](https://github.com/caelestia-dots/shell). QML never uses literal colours,
-sizes or durations; it reads them from two singletons, `Colours` (Rust) and `Tokens` (C++).
+sizes or durations; it reads them from two C++ singletons, `Colours` and `Tokens`.
 
 ## Colours
 
-`Colours` (`src/bridge/colours.rs`) exposes:
+`Colours` (`src/theme/colours.cpp`) exposes:
 
 - `Colours.palette`: an `M3Palette` with every Material 3 role as an `m3`-prefixed colour
   property: `m3primary`, `m3onSurface`, `m3surfaceContainerHigh`, `m3outlineVariant` and so
@@ -58,7 +58,7 @@ Most of it comes from switches every surface already goes through:
 
 - **Palette**: the scheme's accents stay, and its surfaces flatten to one near-black ground
   (`#0b0e0d`) with KiiteShell's tinted neutrals for rows, borders and text
-  (`tty_color` in `colours.rs`, after KiiteShell's `tty_palette`).
+  (`ttyColor` in `colours.cpp`, after KiiteShell's `tty_palette`).
 - **Corners**: `Tokens.rounding` returns 0 for every size.
 - **Face**: `Tokens.font` switches to the monospace face KiiteShell is set to
   (`appearance.fonts.monospace`), else JetBrains Mono or the first terminal face installed.
@@ -82,9 +82,8 @@ A few components change shape for it, through these:
 
 ## Tokens
 
-`TokensSingleton` (`native/theme/tokens.hpp`) groups the remaining design values. It stays
-in C++ because it hands QML `QEasingCurve` values and `QFont` builder gadgets, which cxx-qt
-cannot express:
+`Tokens` (`src/theme/tokens.hpp`) groups the remaining design values, with caelestia-shell's
+defaults. It hands QML `QEasingCurve` values and `QFont` builder gadgets:
 
 | Token | Contents |
 |-------|----------|
@@ -102,7 +101,7 @@ layers and the motion of the rest of the app.
 ## Fonts and symbols
 
 Two fonts are compiled into the binary and registered at startup (`setupApplication` in
-`native/qthelpers.cpp`):
+`src/util/qthelpers.cpp`):
 
 - **Google Sans Flex** for all text. `FontBuilder` sets its variable axes (weight, width,
   grade) so one file covers every style.
@@ -114,7 +113,15 @@ Two fonts are compiled into the binary and registered at startup (`setupApplicat
 
 File, folder and application icons come from the system icon theme through the
 `image://icon/<name>` provider (`IconImageProvider`), with `CachingIconImage` caching the
-result in QML. `FileUtils.iconForFile` picks the name from the MIME type. Atlas uses
+result in QML. Each entry's `iconSource` comes from `icons::forItem` (`src/util/icons.cpp`):
+
+- Folders follow caelestia-shell's file dialog: its table of known places first, as the
+  theme's `folder-<name>` icon (the XDG user folders wherever they really are, `~/Games`,
+  Steam, Wine, VirtualBox, VMware, Dropbox, Nextcloud, OneDrive, MEGA, Syncthing), then
+  `folder-git` and `folder-github` for `.git` and `.github`. Any other folder may name its
+  icon in a freedesktop `.directory` file (`[Desktop Entry] Icon=`, a theme name or a file
+  path), which `KFileItem` reads. Everything else is `inode-directory`.
+- Desktop entries show their own `Icon=`; other files go by MIME type. Atlas uses
 whatever icon theme the desktop sets; when Qt has no platform theme to ask (outside KDE,
 without qt6ct), it reads the theme from `kdeglobals`, the GTK settings or `gsettings`.
 

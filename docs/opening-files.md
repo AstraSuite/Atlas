@@ -1,8 +1,8 @@
 # Opening files
 
 What happens when a file is double-clicked, picked from Open With, or is itself a program.
-The code is in `MimeService` (`src/bridge/mimeservice.rs`) and `AppIntegration`
-(`src/bridge/appintegration.rs`), with desktop entry parsing in `src/core/desktop.rs`.
+The code is in `MimeService` (`src/services/mimeservice.cpp`) and `AppIntegration`
+(`src/services/appintegration.cpp`), on KService and KIO's launcher jobs.
 
 ## Opening with the default application
 
