@@ -1,144 +1,98 @@
 #include "thumbnailprovider.hpp"
+
+#include "util/paths.hpp"
+
+#include <KFileItem>
+#include <KIO/PreviewJob>
 #include <QCache>
-#include <QCryptographicHash>
-#include <QDateTime>
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QImageReader>
+#include <QCoreApplication>
 #include <QMutex>
-#include <QProcess>
-#include <QStandardPaths>
+#include <QQuickTextureFactory>
 
 namespace atlas::core {
 
-static QCache<QString, QImage> s_memoryCache(200); // In-memory LRU cache
-static QMutex s_cacheMutex;
+namespace {
 
-static QString getDiskCachePath(const QString& filePath, const QFileInfo& fi) {
-    QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/thumbnails";
-    QDir().mkpath(cacheDir);
+// Recently shown previews, so scrolling back is instant.
+QCache<QString, QImage> s_cache(400);
+QMutex s_cacheMutex;
 
-    QString keySource = filePath + ":" + QString::number(fi.size()) + ":" + QString::number(fi.lastModified().toMSecsSinceEpoch());
-    QString hash = QString::fromUtf8(QCryptographicHash::hash(keySource.toUtf8(), QCryptographicHash::Sha256).toHex());
-
-    return cacheDir + "/" + hash + ".png";
+const QStringList& plugins() {
+    static const QStringList all = KIO::PreviewJob::availablePlugins();
+    return all;
 }
 
-static QImage generateThumbnail(const QString& filePath, int targetSize) {
-    QString realPath = filePath;
-    int qIndex = realPath.indexOf('?');
-    if (qIndex != -1) {
-        realPath = realPath.left(qIndex);
-    }
-
-    QFileInfo fi(realPath);
-    if (!fi.exists()) return QImage();
-
-    int sz = targetSize > 0 ? targetSize : 256;
-    QString diskCachePath = getDiskCachePath(realPath, fi);
-
-    // Check in-memory cache
-    {
-        QMutexLocker locker(&s_cacheMutex);
-        if (auto* cached = s_memoryCache.object(diskCachePath)) {
-            return *cached;
-        }
-    }
-
-    // Check persistent disk cache
-    if (QFile::exists(diskCachePath)) {
-        QImage diskImg(diskCachePath);
-        if (!diskImg.isNull()) {
-            QMutexLocker locker(&s_cacheMutex);
-            s_memoryCache.insert(diskCachePath, new QImage(diskImg));
-            return diskImg;
-        }
-    }
-
-    // Generate thumbnail
-    QImage result;
-    QString suffix = fi.suffix().toLower();
-    static const QStringList videoExtensions = { "mp4", "mkv", "avi", "mov", "webm", "flv", "wmv", "m4v", "ts" };
-
-    if (videoExtensions.contains(suffix)) {
-        // Generate video thumbnail via ffmpegthumbnailer or ffmpeg
-        QProcess proc;
-        proc.start("ffmpegthumbnailer", QStringList{ "-i", realPath, "-o", diskCachePath, "-s", QString::number(sz), "-q", "8" });
-        if (proc.waitForFinished(2000) && proc.exitCode() == 0 && QFile::exists(diskCachePath)) {
-            result.load(diskCachePath);
-        } else {
-            // Fallback to ffmpeg
-            proc.start("ffmpeg", QStringList{ "-y", "-ss", "00:00:01", "-i", realPath, "-vframes", "1", "-vf", QString("scale=%1:-1").arg(sz), diskCachePath });
-            if (proc.waitForFinished(3000) && proc.exitCode() == 0 && QFile::exists(diskCachePath)) {
-                result.load(diskCachePath);
-            }
-        }
-    } else {
-        // Image generation using QImageReader
-        QImageReader reader(realPath);
-        reader.setAutoTransform(true);
-        QSize orig = reader.size();
-        if (orig.isValid() && orig.width() > 0 && orig.height() > 0) {
-            QSize scaled = orig.scaled(sz, sz, Qt::KeepAspectRatio);
-            reader.setScaledSize(scaled);
-        }
-        result = reader.read();
-        if (!result.isNull()) {
-            if (result.width() > sz || result.height() > sz) {
-                result = result.scaled(sz, sz, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            }
-            // Save to persistent disk cache
-            result.save(diskCachePath, "PNG");
-        }
-    }
-
-    if (!result.isNull()) {
-        QMutexLocker locker(&s_cacheMutex);
-        s_memoryCache.insert(diskCachePath, new QImage(result));
-    }
-
-    return result;
-}
+} // namespace
 
 ThumbnailResponse::ThumbnailResponse(const QString& id, const QSize& requestedSize)
-    : m_id(id), m_requestedSize(requestedSize) {
-    setAutoDelete(false);
+    : m_id(id)
+    , m_requestedSize(requestedSize) {
+    // KIO jobs need the GUI thread's event loop.
+    moveToThread(QCoreApplication::instance()->thread());
+    QMetaObject::invokeMethod(this, &ThumbnailResponse::start, Qt::QueuedConnection);
 }
 
-void ThumbnailResponse::run() {
-    int targetSize = qMax(m_requestedSize.width(), m_requestedSize.height());
-    if (targetSize <= 0) targetSize = 256;
+void ThumbnailResponse::start() {
+    if (m_done)
+        return;
+    QString location = m_id;
+    if (const qsizetype q = location.lastIndexOf(QLatin1String("?t=")); q >= 0)
+        location.truncate(q);
+    const int size = qBound(32, qMax(m_requestedSize.width(), m_requestedSize.height()), 1024);
+    const QString key = m_id + QLatin1Char('@') + QString::number(size);
+    {
+        QMutexLocker lock(&s_cacheMutex);
+        if (const QImage* cached = s_cache.object(key)) {
+            finish(*cached);
+            return;
+        }
+    }
+    const QUrl url = paths::toUrl(location);
+    if (!url.isValid()) {
+        finish({});
+        return;
+    }
+    KFileItem item(url);
+    m_job = new KIO::PreviewJob({ item }, QSize(size, size), &plugins());
+    m_job->setUiDelegate(nullptr);
+    m_job->setScaleType(KIO::PreviewJob::ScaledAndCached);
+    // Atlas's own size limit (Settings > Thumbnails) already applied.
+    if (url.isLocalFile())
+        m_job->setIgnoreMaximumSize(true);
+    connect(m_job, &KIO::PreviewJob::generated, this, [this, key](const KFileItem&, const QImage& preview) {
+        if (!preview.isNull()) {
+            QMutexLocker lock(&s_cacheMutex);
+            s_cache.insert(key, new QImage(preview), 1);
+        }
+        finish(preview);
+    });
+    connect(m_job, &KIO::PreviewJob::failed, this, [this] { finish({}); });
+    connect(m_job, &KJob::result, this, [this] { finish(m_image); });
+    m_job->start();
+}
 
-    m_image = generateThumbnail(m_id, targetSize);
-    emit finished();
+void ThumbnailResponse::finish(const QImage& image) {
+    if (m_done)
+        return;
+    m_done = true;
+    m_image = image;
+    Q_EMIT finished();
+}
+
+void ThumbnailResponse::cancel() {
+    QMetaObject::invokeMethod(this, [this] {
+        if (m_job)
+            m_job->kill(KJob::Quietly);
+        finish({});
+    }, Qt::QueuedConnection);
 }
 
 QQuickTextureFactory* ThumbnailResponse::textureFactory() const {
-    if (m_image.isNull()) return nullptr;
-    return QQuickTextureFactory::textureFactoryForImage(m_image);
-}
-
-static QThreadPool* s_threadPool = nullptr;
-
-ThumbnailImageProvider::ThumbnailImageProvider()
-    : QQuickAsyncImageProvider() {
-    if (!s_threadPool) {
-        s_threadPool = new QThreadPool();
-        s_threadPool->setMaxThreadCount(qBound(2, QThread::idealThreadCount(), 8));
-    }
-}
-
-ThumbnailImageProvider::~ThumbnailImageProvider() = default;
-
-QThreadPool* ThumbnailImageProvider::threadPool() {
-    return s_threadPool;
+    return m_image.isNull() ? nullptr : QQuickTextureFactory::textureFactoryForImage(m_image);
 }
 
 QQuickImageResponse* ThumbnailImageProvider::requestImageResponse(const QString& id, const QSize& requestedSize) {
-    auto* resp = new ThumbnailResponse(id, requestedSize);
-    s_threadPool->start(resp);
-    return resp;
+    return new ThumbnailResponse(id, requestedSize);
 }
 
 } // namespace atlas::core
