@@ -1,15 +1,18 @@
 #pragma once
 
 // ArchiveModel: the entries of one folder inside an archive (zip, tar and
-// its compressed kinds, 7z, ar), read with KArchive, for the embedded
-// archive viewer. Listing and extraction run off the UI thread.
+// its compressed kinds, 7z, ar) for the embedded archive viewer. It reads
+// them through KIO's archive worker from kio-extras, so archive support is
+// there exactly when kio-extras is installed.
 
 #include <QAbstractListModel>
 #include <QDateTime>
-#include <QFutureWatcher>
+#include <QPointer>
+#include <QUrl>
 #include <QHash>
 #include <QList>
 #include <QtQmlIntegration/qqmlintegration.h>
+#include <functional>
 
 namespace atlas {
 
@@ -61,7 +64,7 @@ public:
     [[nodiscard]] int totalFiles() const { return m_totalFiles; }
     [[nodiscard]] qint64 totalSize() const { return m_totalSize; }
 
-    // Whether KArchive can read path (FileViewers asks for QML).
+    // Whether an installed KIO worker reads path (FileViewers asks for QML).
     static bool canOpen(const QString& path);
     Q_INVOKABLE void enter(const QString& name);
     Q_INVOKABLE void up();
@@ -94,6 +97,12 @@ private:
     void load();
     void showFolder();
     void setError(const QString& error);
+    // The archive's root as a KIO URL, e.g. zip:/home/me/a.zip/.
+    [[nodiscard]] QUrl rootUrl() const;
+    [[nodiscard]] QUrl entryUrl(const QString& entryPath) const;
+    // Copies each source to its target, one after another, then calls done
+    // with an error message or an empty string.
+    void copyQueue(QList<QPair<QUrl, QUrl>> queue, std::function<void(const QString&)> done);
 
     QString m_path;
     QString m_folder;
@@ -104,6 +113,7 @@ private:
     QList<Entry> m_rows;
     int m_totalFiles = 0;
     qint64 m_totalSize = 0;
+    QString m_protocol;
     int m_generation = 0;
 };
 

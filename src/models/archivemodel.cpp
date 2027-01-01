@@ -1,100 +1,37 @@
 #include "archivemodel.hpp"
 
-
-#include <K7Zip>
-#include <KAr>
-#include <KArchive>
-#include <KArchiveDirectory>
-#include <KArchiveFile>
-#include <KTar>
-#include <KZip>
+#include <KIO/CopyJob>
+#include <KIO/ListJob>
+#include <KIO/UDSEntry>
+#include <KProtocolManager>
 #include <QDir>
 #include <QFileInfo>
 #include <QMimeDatabase>
-#include <QPointer>
 #include <QTemporaryDir>
-#include <QtConcurrent>
-#include <memory>
 
 namespace atlas {
 
 namespace {
 
-std::unique_ptr<KArchive> archiveFor(const QString& path) {
+// The KIO protocol that reads archives of path's type ("zip", "tar",
+// "sevenz", "ar"), or empty when no installed worker does.
+QString protocolFor(const QString& path) {
     const QMimeType mime = QMimeDatabase().mimeTypeForFile(path);
-    if (mime.inherits(QStringLiteral("application/zip")))
-        return std::make_unique<KZip>(path);
-    if (mime.inherits(QStringLiteral("application/x-7z-compressed")))
-        return std::make_unique<K7Zip>(path);
-    if (mime.inherits(QStringLiteral("application/x-archive")))
-        return std::make_unique<KAr>(path);
-    static const QStringList tars {
-        QStringLiteral("application/x-tar"), QStringLiteral("application/x-compressed-tar"),
-        QStringLiteral("application/x-bzip-compressed-tar"), QStringLiteral("application/x-bzip2-compressed-tar"),
-        QStringLiteral("application/x-xz-compressed-tar"), QStringLiteral("application/x-lzma-compressed-tar"),
-        QStringLiteral("application/x-zstd-compressed-tar"),
-    };
-    for (const QString& name : tars) {
-        if (mime.inherits(name))
-            return std::make_unique<KTar>(path);
+    QStringList names { mime.name() };
+    names += mime.allAncestors();
+    for (const QString& name : std::as_const(names)) {
+        const QString protocol = KProtocolManager::protocolForArchiveMimetype(name);
+        if (!protocol.isEmpty())
+            return protocol;
     }
     return {};
 }
 
-struct ListResult {
-    ArchiveModel::Listing listing;
-    int files = 0;
-    qint64 size = 0;
-    QString error;
-};
-
-void walk(const KArchiveDirectory* dir, const QString& prefix, ListResult& out) {
-    QList<ArchiveModel::Entry> entries;
-    const QStringList names = dir->entries();
-    for (const QString& name : names) {
-        const KArchiveEntry* entry = dir->entry(name);
-        if (!entry)
-            continue;
-        ArchiveModel::Entry e;
-        e.name = name;
-        e.entryPath = prefix.isEmpty() ? name : prefix + QLatin1Char('/') + name;
-        e.isDir = entry->isDirectory();
-        e.date = entry->date();
-        if (e.isDir) {
-            walk(static_cast<const KArchiveDirectory*>(entry), e.entryPath, out);
-        } else {
-            e.size = static_cast<const KArchiveFile*>(entry)->size();
-            ++out.files;
-            out.size += e.size;
-        }
-        entries.append(e);
-    }
-    std::sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) {
-        if (a.isDir != b.isDir)
-            return a.isDir;
-        return QString::localeAwareCompare(a.name, b.name) < 0;
-    });
-    out.listing.insert(prefix, entries);
-}
-
-ListResult listArchive(const QString& path) {
-    ListResult result;
-    std::unique_ptr<KArchive> archive = archiveFor(path);
-    if (!archive) {
-        result.error = ArchiveModel::tr("This kind of archive can't be opened here.");
-        return result;
-    }
-    if (!archive->open(QIODevice::ReadOnly)) {
-        result.error = archive->errorString().isEmpty() ? ArchiveModel::tr("The archive could not be read.") : archive->errorString();
-        return result;
-    }
-    walk(archive->directory(), QString(), result);
-    return result;
-}
-
-// "name", then "name (1)", "name (2)"... until nothing in dir has it.
-QString freeName(const QDir& dir, const QString& name) {
-    if (!dir.exists(name))
+// "name", then "name (1)", "name (2)"... until nothing in dir has it, and
+// nothing in taken either.
+QString freeName(const QDir& dir, const QString& name, const QStringList& taken = {}) {
+    const auto used = [&](const QString& n) { return dir.exists(n) || taken.contains(n); };
+    if (!used(name))
         return name;
     const QFileInfo info(name);
     // Keep compound suffixes (.tar.gz) after the number.
@@ -102,98 +39,22 @@ QString freeName(const QDir& dir, const QString& name) {
     const QString suffix = info.completeSuffix().isEmpty() ? QString() : QLatin1Char('.') + info.completeSuffix();
     for (int i = 1;; ++i) {
         const QString candidate = QStringLiteral("%1 (%2)%3").arg(base).arg(i).arg(suffix);
-        if (!dir.exists(candidate))
+        if (!used(candidate))
             return candidate;
     }
 }
 
-struct ExtractResult {
-    QString destination;
-    int count = 0;
-    QString error;
-};
-
-ExtractResult extractEntries(const QString& path, const QStringList& entries, const QString& destDir) {
-    ExtractResult result;
-    std::unique_ptr<KArchive> archive = archiveFor(path);
-    if (!archive || !archive->open(QIODevice::ReadOnly)) {
-        result.error = ArchiveModel::tr("The archive could not be read.");
-        return result;
-    }
-    QDir dest(destDir);
-    if (!dest.exists() && !QDir().mkpath(destDir)) {
-        result.error = ArchiveModel::tr("Could not create %1.").arg(destDir);
-        return result;
-    }
-    // Everything goes to a scratch folder beside the destination first, then
-    // is renamed into place under a free name.
-    QTemporaryDir scratch(dest.filePath(QStringLiteral(".atlas-extract-XXXXXX")));
-    if (!scratch.isValid()) {
-        result.error = ArchiveModel::tr("Could not write to %1.").arg(destDir);
-        return result;
-    }
-    const KArchiveDirectory* root = archive->directory();
-    // An archive holding a single folder extracts as that folder, instead
-    // of inside another folder of the same name.
-    QStringList wanted = entries;
-    if (wanted.isEmpty() && root->entries().size() == 1) {
-        const KArchiveEntry* only = root->entry(root->entries().constFirst());
-        if (only && only->isDirectory())
-            wanted = root->entries();
-    }
-    if (wanted.isEmpty()) {
-        // The whole archive, in a folder named after it.
-        QString folderName = QFileInfo(path).fileName();
-        for (const QString& ext : { QStringLiteral(".tar.gz"), QStringLiteral(".tar.bz2"), QStringLiteral(".tar.xz"), QStringLiteral(".tar.zst") }) {
-            if (folderName.endsWith(ext, Qt::CaseInsensitive)) {
-                folderName.chop(ext.size());
-                break;
-            }
+// The folder to extract a whole archive into: its name without the
+// archive's extension.
+QString folderNameFor(const QString& path) {
+    QString name = QFileInfo(path).fileName();
+    for (const QString& ext : { QStringLiteral(".tar.gz"), QStringLiteral(".tar.bz2"), QStringLiteral(".tar.xz"), QStringLiteral(".tar.zst") }) {
+        if (name.endsWith(ext, Qt::CaseInsensitive)) {
+            name.chop(ext.size());
+            return name;
         }
-        if (folderName == QFileInfo(path).fileName())
-            folderName = QFileInfo(path).completeBaseName();
-        const QString staged = scratch.filePath(QStringLiteral("all"));
-        if (!root->copyTo(staged, true)) {
-            result.error = ArchiveModel::tr("Extraction failed.");
-            return result;
-        }
-        const QString target = freeName(dest, folderName);
-        if (!QDir().rename(staged, dest.filePath(target))) {
-            result.error = ArchiveModel::tr("Could not move the files into %1.").arg(destDir);
-            return result;
-        }
-        result.destination = dest.filePath(target);
-        result.count = 1;
-        return result;
     }
-    for (const QString& entryPath : std::as_const(wanted)) {
-        const KArchiveEntry* entry = root->entry(entryPath);
-        if (!entry)
-            continue;
-        bool ok;
-        QString staged;
-        if (entry->isDirectory()) {
-            staged = scratch.filePath(entry->name());
-            ok = static_cast<const KArchiveDirectory*>(entry)->copyTo(staged, true);
-        } else {
-            ok = static_cast<const KArchiveFile*>(entry)->copyTo(scratch.path());
-            staged = scratch.filePath(entry->name());
-        }
-        if (!ok || !QFileInfo::exists(staged)) {
-            result.error = ArchiveModel::tr("Could not extract %1.").arg(entry->name());
-            return result;
-        }
-        if (!QDir().rename(staged, dest.filePath(freeName(dest, entry->name())))) {
-            result.error = ArchiveModel::tr("Could not move %1 into %2.").arg(entry->name(), destDir);
-            return result;
-        }
-        ++result.count;
-    }
-    // One folder: point at it; several entries: at where they went.
-    result.destination = wanted.size() == 1 && root->entry(wanted.constFirst()) && root->entry(wanted.constFirst())->isDirectory() && entries.isEmpty()
-        ? dest.filePath(root->entry(wanted.constFirst())->name())
-        : destDir;
-    return result;
+    return QFileInfo(path).completeBaseName();
 }
 
 } // namespace
@@ -202,7 +63,20 @@ ArchiveModel::ArchiveModel() = default;
 ArchiveModel::~ArchiveModel() = default;
 
 bool ArchiveModel::canOpen(const QString& path) {
-    return QFileInfo(path).isFile() && archiveFor(path) != nullptr;
+    return QFileInfo(path).isFile() && !protocolFor(path).isEmpty();
+}
+
+QUrl ArchiveModel::rootUrl() const {
+    QUrl url;
+    url.setScheme(m_protocol);
+    url.setPath(m_path + QLatin1Char('/'));
+    return url;
+}
+
+QUrl ArchiveModel::entryUrl(const QString& entryPath) const {
+    QUrl url = rootUrl();
+    url.setPath(url.path() + entryPath);
+    return url;
 }
 
 void ArchiveModel::setPath(const QString& path) {
@@ -234,7 +108,7 @@ void ArchiveModel::load() {
     m_totalFiles = 0;
     m_totalSize = 0;
     setError({});
-    if (m_folder != QString()) {
+    if (!m_folder.isEmpty()) {
         m_folder.clear();
         Q_EMIT folderChanged();
     }
@@ -242,25 +116,72 @@ void ArchiveModel::load() {
     Q_EMIT listed();
     if (m_path.isEmpty())
         return;
+    m_protocol = protocolFor(m_path);
+    if (m_protocol.isEmpty()) {
+        setError(tr("Browsing archives needs kio-extras."));
+        return;
+    }
     m_loading = true;
     Q_EMIT loadingChanged();
-    auto* watcher = new QFutureWatcher<ListResult>(this);
-    connect(watcher, &QFutureWatcher<ListResult>::finished, this, [this, watcher, generation] {
-        watcher->deleteLater();
+
+    auto* job = KIO::listRecursive(rootUrl(), KIO::HideProgressInfo, KIO::ListJob::ListFlag::IncludeHidden);
+    auto listing = std::make_shared<Listing>();
+    auto files = std::make_shared<int>(0);
+    auto bytes = std::make_shared<qint64>(0);
+    connect(job, &KIO::ListJob::entries, this, [listing, files, bytes](KIO::Job*, const KIO::UDSEntryList& list) {
+        for (const KIO::UDSEntry& uds : list) {
+            // Recursive listings name entries by their path from the root.
+            const QString entryPath = uds.stringValue(KIO::UDSEntry::UDS_NAME);
+            if (entryPath.isEmpty() || entryPath == QLatin1String("."))
+                continue;
+            Entry e;
+            e.entryPath = entryPath;
+            e.name = entryPath.section(QLatin1Char('/'), -1);
+            e.isDir = uds.isDir();
+            e.size = e.isDir ? 0 : uds.numberValue(KIO::UDSEntry::UDS_SIZE, 0);
+            const qint64 mtime = uds.numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME, -1);
+            if (mtime >= 0)
+                e.date = QDateTime::fromSecsSinceEpoch(mtime);
+            if (!e.isDir) {
+                ++*files;
+                *bytes += e.size;
+            }
+            const QString parent = entryPath.contains(QLatin1Char('/')) ? entryPath.section(QLatin1Char('/'), 0, -2) : QString();
+            (*listing)[parent].append(e);
+        }
+    });
+    connect(job, &KJob::result, this, [this, job, listing, files, bytes, generation] {
         // A newer archive was opened meanwhile.
         if (generation != m_generation)
             return;
-        const ListResult result = watcher->result();
-        m_listing = result.listing;
-        m_totalFiles = result.files;
-        m_totalSize = result.size;
-        setError(result.error);
+        // Folders some archives only imply through their files' paths.
+        const QStringList parents = listing->keys();
+        for (const QString& parent : parents) {
+            QString child = parent;
+            while (!child.isEmpty()) {
+                const QString up = child.contains(QLatin1Char('/')) ? child.section(QLatin1Char('/'), 0, -2) : QString();
+                QList<Entry>& siblings = (*listing)[up];
+                if (std::none_of(siblings.cbegin(), siblings.cend(), [&](const Entry& e) { return e.entryPath == child; }))
+                    siblings.append({ child.section(QLatin1Char('/'), -1), child, true, 0, {} });
+                child = up;
+            }
+        }
+        for (QList<Entry>& entries : *listing) {
+            std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {
+                if (a.isDir != b.isDir)
+                    return a.isDir;
+                return QString::localeAwareCompare(a.name, b.name) < 0;
+            });
+        }
+        m_listing = *listing;
+        m_totalFiles = *files;
+        m_totalSize = *bytes;
+        setError(job->error() ? job->errorString() : QString());
         m_loading = false;
         Q_EMIT loadingChanged();
         showFolder();
         Q_EMIT listed();
     });
-    watcher->setFuture(QtConcurrent::run(listArchive, m_path));
 }
 
 void ArchiveModel::showFolder() {
@@ -281,48 +202,87 @@ void ArchiveModel::up() {
     setFolder(slash < 0 ? QString() : m_folder.left(slash));
 }
 
-void ArchiveModel::extract(const QStringList& entries, const QString& destDir) {
-    if (m_extracting || m_path.isEmpty())
+void ArchiveModel::copyQueue(QList<QPair<QUrl, QUrl>> queue, std::function<void(const QString&)> done) {
+    if (queue.isEmpty()) {
+        done({});
         return;
+    }
+    const auto [from, to] = queue.takeFirst();
+    auto* job = KIO::copyAs(from, to, KIO::HideProgressInfo);
+    connect(job, &KJob::result, this, [this, job, queue, done] {
+        if (job->error())
+            done(job->errorString());
+        else
+            copyQueue(queue, done);
+    });
+}
+
+void ArchiveModel::extract(const QStringList& entries, const QString& destDir) {
+    if (m_extracting || m_path.isEmpty() || m_protocol.isEmpty())
+        return;
+    QDir dest(destDir);
+    if (!dest.exists() && !QDir().mkpath(destDir)) {
+        Q_EMIT extractFailed(tr("Could not create %1.").arg(destDir));
+        return;
+    }
+
+    QList<QPair<QUrl, QUrl>> queue;
+    QString destination = destDir;
+    QStringList wanted = entries;
+    const QList<Entry> top = m_listing.value(QString());
+    if (wanted.isEmpty()) {
+        if (top.size() == 1 && top.constFirst().isDir) {
+            // An archive of one folder extracts as that folder, not inside
+            // another of the same name.
+            const QString name = freeName(dest, top.constFirst().name);
+            queue.append({ entryUrl(top.constFirst().entryPath), QUrl::fromLocalFile(dest.filePath(name)) });
+            destination = dest.filePath(name);
+        } else {
+            const QString name = freeName(dest, folderNameFor(m_path));
+            queue.append({ rootUrl(), QUrl::fromLocalFile(dest.filePath(name)) });
+            destination = dest.filePath(name);
+        }
+    } else {
+        QStringList taken;
+        for (const QString& entryPath : std::as_const(wanted)) {
+            // Nothing is overwritten: clashes get a numbered name.
+            const QString name = freeName(dest, entryPath.section(QLatin1Char('/'), -1), taken);
+            taken.append(name);
+            queue.append({ entryUrl(entryPath), QUrl::fromLocalFile(dest.filePath(name)) });
+        }
+    }
+
+    const int count = static_cast<int>(queue.size());
     m_extracting = true;
     Q_EMIT extractingChanged();
-    auto* watcher = new QFutureWatcher<ExtractResult>(this);
-    connect(watcher, &QFutureWatcher<ExtractResult>::finished, this, [this, watcher] {
-        watcher->deleteLater();
-        const ExtractResult result = watcher->result();
+    copyQueue(queue, [this, destination, count](const QString& error) {
         m_extracting = false;
         Q_EMIT extractingChanged();
-        if (result.error.isEmpty())
-            Q_EMIT extracted(result.destination, result.count);
+        if (error.isEmpty())
+            Q_EMIT extracted(destination, count);
         else
-            Q_EMIT extractFailed(result.error);
+            Q_EMIT extractFailed(error);
     });
-    watcher->setFuture(QtConcurrent::run(extractEntries, m_path, entries, destDir));
 }
 
 void ArchiveModel::openEntry(const QString& entryPath) {
     // One folder per run, removed when Atlas quits.
     static QTemporaryDir scratch(QDir::temp().filePath(QStringLiteral("atlas-archive-XXXXXX")));
-    if (!scratch.isValid() || m_path.isEmpty())
+    if (!scratch.isValid() || m_path.isEmpty() || m_protocol.isEmpty())
         return;
-    // A folder per open, so two files of the same name don't collide.
+    // A folder per open, so two files of the same name don't collide; the
+    // scratch folder above cleans it up.
     QTemporaryDir perOpen(scratch.filePath(QStringLiteral("XXXXXX")));
     if (!perOpen.isValid())
         return;
-    // The scratch folder above cleans it up.
     perOpen.setAutoRemove(false);
-    const QString dest = perOpen.path();
-    auto* watcher = new QFutureWatcher<ExtractResult>(this);
-    const QString name = entryPath.section(QLatin1Char('/'), -1);
-    connect(watcher, &QFutureWatcher<ExtractResult>::finished, this, [this, watcher, dest, name] {
-        watcher->deleteLater();
-        const ExtractResult result = watcher->result();
-        if (result.error.isEmpty())
-            Q_EMIT entryReady(QDir(dest).filePath(name));
+    const QString target = QDir(perOpen.path()).filePath(entryPath.section(QLatin1Char('/'), -1));
+    copyQueue({ { entryUrl(entryPath), QUrl::fromLocalFile(target) } }, [this, target](const QString& error) {
+        if (error.isEmpty())
+            Q_EMIT entryReady(target);
         else
-            Q_EMIT extractFailed(result.error);
+            Q_EMIT extractFailed(error);
     });
-    watcher->setFuture(QtConcurrent::run(extractEntries, m_path, QStringList { entryPath }, dest));
 }
 
 int ArchiveModel::rowCount(const QModelIndex& parent) const {
