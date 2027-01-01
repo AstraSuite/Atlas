@@ -1,0 +1,85 @@
+name: AUR
+
+# Updates astra-atlas, astra-atlas-git and astra-atlas-bin on the AUR for a
+# published release. The Release workflow runs it after each tag; run it by
+# hand from the Actions tab to retry one.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release tag, e.g. v3.0.0
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag, e.g. v3.0.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  aur:
+    name: Update the AUR packages
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+
+    steps:
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed base-devel git openssh pacman-contrib
+
+      - name: Work out the version
+        shell: bash
+        run: |
+          tag="${{ inputs.version }}"
+          tag="v${tag#v}"
+          echo "TAG=${tag}" >> "$GITHUB_ENV"
+          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+
+      - name: Point the packages at the release
+        run: |
+          # makepkg refuses to run as root.
+          useradd --create-home builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          su builder -c "git config --global --add safe.directory '$GITHUB_WORKSPACE' && packaging/update.sh '$VERSION'"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git diff --stat
+
+      - name: Push to the AUR
+        shell: bash
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          AUR_USERNAME: ${{ vars.AUR_USERNAME || 'github-actions[bot]' }}
+          AUR_EMAIL: ${{ vars.AUR_EMAIL || '41898282+github-actions[bot]@users.noreply.github.com' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$AUR_SSH_PRIVATE_KEY" ]; then
+            echo "::error::Add the AUR_SSH_PRIVATE_KEY secret to publish to the AUR."
+            exit 1
+          fi
+          # ssh looks in the passwd home (/root), not $HOME, so every path is
+          # spelled out instead of relying on ~/.ssh.
+          keys="$RUNNER_TEMP/aur-ssh"
+          install -dm700 "$keys"
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" | tr -d '\r' > "$keys/id"
+          chmod 600 "$keys/id"
+          ssh-keyscan -t ed25519 aur.archlinux.org > "$keys/known_hosts"
+          if [ ! -s "$keys/known_hosts" ]; then
+            echo "::error::Could not read aur.archlinux.org's host key."
+            exit 1
+          fi
+          export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
+          git config --global user.name "$AUR_USERNAME"
+          git config --global user.email "$AUR_EMAIL"
+          packaging/publish-aur.sh "$VERSION"

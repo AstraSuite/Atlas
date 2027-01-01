@@ -25,6 +25,9 @@ three AUR packages:
    into its AUR repository and pushes. A package that isn't on the AUR yet
    (`astra-atlas-bin` at first) is created by that first push.
 
+To retry or redo one release, run the AUR workflow by hand from the Actions
+tab (Run workflow) with its tag, e.g. `v3.0.0`.
+
 The workflow needs an `AUR_SSH_PRIVATE_KEY` repository secret: the private half
 of an SSH key added to an AUR account that maintains or co-maintains all three
 packages. The optional `AUR_USERNAME` and `AUR_EMAIL` repository variables name

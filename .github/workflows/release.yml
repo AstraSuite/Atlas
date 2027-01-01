@@ -78,44 +78,7 @@ jobs:
   aur:
     name: Update the AUR packages
     needs: release
-    runs-on: ubuntu-latest
-    container:
-      image: archlinux:latest
-
-    steps:
-      - name: Install dependencies
-        run: |
-          pacman -Syu --noconfirm
-          pacman -S --noconfirm --needed base-devel git openssh pacman-contrib
-
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Point the packages at the release
-        run: |
-          # makepkg refuses to run as root.
-          useradd --create-home builder
-          chown -R builder "$GITHUB_WORKSPACE"
-          su builder -c "git config --global --add safe.directory '$GITHUB_WORKSPACE' && packaging/update.sh '${GITHUB_REF_NAME#v}'"
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          git diff --stat
-
-      - name: Push astra-atlas, astra-atlas-git and astra-atlas-bin
-        env:
-          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-          AUR_USERNAME: ${{ vars.AUR_USERNAME || 'github-actions[bot]' }}
-          AUR_EMAIL: ${{ vars.AUR_EMAIL || '41898282+github-actions[bot]@users.noreply.github.com' }}
-        run: |
-          if [ -z "$AUR_SSH_PRIVATE_KEY" ]; then
-            echo "::error::Add the AUR_SSH_PRIVATE_KEY secret to publish to the AUR."
-            exit 1
-          fi
-          install -dm700 ~/.ssh
-          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur
-          chmod 600 ~/.ssh/aur
-          ssh-keyscan -t ed25519 aur.archlinux.org > ~/.ssh/known_hosts 2>/dev/null
-          printf 'Host aur.archlinux.org\n  User aur\n  IdentityFile ~/.ssh/aur\n  IdentitiesOnly yes\n' > ~/.ssh/config
-          git config --global user.name "$AUR_USERNAME"
-          git config --global user.email "$AUR_EMAIL"
-          packaging/publish-aur.sh "${GITHUB_REF_NAME#v}"
+    uses: ./.github/workflows/aur.yml
+    with:
+      version: ${{ github.ref_name }}
+    secrets: inherit
