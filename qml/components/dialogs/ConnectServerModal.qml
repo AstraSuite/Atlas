@@ -185,8 +185,8 @@ MouseArea {
                             width: flickable.width
                             spacing: Tokens.spacing.medium
 
-                            // Protocol Selection as SplitButtonRow
-                            SplitButtonRow {
+                            // Protocol selection
+                            SelectRow {
                                 Layout.fillWidth: true
                                 first: true
                                 last: true

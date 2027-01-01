@@ -1,3 +1,6 @@
+// Adapted from caelestia-shell (30089ef7, modules/nexus/common/SelectRow.qml), GPL-3.0-or-later.
+// Copyright (c) the caelestia-shell contributors; see THIRD_PARTY_NOTICES.md.
+
 import QtQuick
 import QtQuick.Layouts
 import atlas
@@ -13,6 +16,7 @@ ConnectedRect {
     property alias active: splitButton.active
     property alias fallbackText: splitButton.fallbackText
     property alias fallbackIcon: splitButton.fallbackIcon
+    property alias menuOnTop: splitButton.menuOnTop
 
     signal selected(item: MenuItem)
 
@@ -56,6 +60,7 @@ ConnectedRect {
             id: splitButton
 
             type: SplitButton.Tonal
+            stateLayer.onClicked: splitButton.expanded = !splitButton.expanded
             menu.onItemSelected: item => root.selected(item)
         }
     }

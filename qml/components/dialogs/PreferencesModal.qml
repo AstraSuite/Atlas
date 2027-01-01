@@ -306,7 +306,7 @@ MouseArea {
                                         font: Tokens.font.label.large
                                     }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: true
                                         label: qsTr("Style")
@@ -331,7 +331,7 @@ MouseArea {
                                         font: Tokens.font.label.large
                                     }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: !(AppController.defaultStartupDirectory !== "home" && AppController.defaultStartupDirectory !== "last")
                                         label: qsTr("Startup Directory")
@@ -521,7 +521,7 @@ MouseArea {
                                         font: Tokens.font.label.large
                                     }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: FileOperations.transferEngine !== 2
                                         label: qsTr("Copy and Move With")
@@ -664,7 +664,7 @@ MouseArea {
                                         opacity: AppController.thumbnailsEnabled ? 1 : 0.4
                                     }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: true
                                         label: qsTr("Thumbnail Size Limit")
@@ -766,7 +766,7 @@ MouseArea {
                                         font: Tokens.font.label.large
                                     }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: true
                                         label: qsTr("Default View Mode")
@@ -834,7 +834,7 @@ MouseArea {
                                         font: Tokens.font.label.large
                                     }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: true
                                         label: qsTr("Show Item Count for Folders")
@@ -846,7 +846,7 @@ MouseArea {
 
                                     Item { implicitHeight: 4 }
 
-                                    SplitButtonRow {
+                                    SelectRow {
                                         first: true
                                         last: AppController.dateFormat !== 3
                                         label: qsTr("Date Format")
@@ -894,7 +894,7 @@ MouseArea {
                                         Layout.fillWidth: true
                                         spacing: 2
 
-                                        SplitButtonRow {
+                                        SelectRow {
                                             first: true
                                             label: qsTr("Sidebar Icon Size")
                                             subtext: qsTr("Size of icons in the navigation sidebar")
@@ -926,7 +926,7 @@ MouseArea {
                                         Layout.fillWidth: true
                                         spacing: 2
 
-                                        SplitButtonRow {
+                                        SelectRow {
                                             first: true
                                             label: qsTr("Default Sort Field")
                                             subtext: qsTr("Primary criterion for sorting file entries")
