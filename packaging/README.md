@@ -5,7 +5,7 @@ way their AUR git repositories are (a `PKGBUILD` and its `.SRCINFO`).
 
 | Package | Builds from | Notes |
 | --- | --- | --- |
-| `astra-atlas` | the release tarball (`astra-atlas-<version>.tar.gz`) | Cargo build, `cargo test` in `check()` |
+| `astra-atlas` | the release tarball (`astra-atlas-<version>.tar.gz`) | CMake build against Qt 6 and KF6 |
 | `astra-atlas-git` | `main` on GitHub | version from `git describe` |
 | `astra-atlas-bin` | the release binary (`astra-atlas-v<version>`) | x86_64 only; desktop entry, icon and licence from the tag |
 
