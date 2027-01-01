@@ -2,6 +2,7 @@
 
 #include "qthelpers.hpp"
 
+#include <KFormat>
 #include <QReadWriteLock>
 #include <atomic>
 
@@ -57,15 +58,9 @@ QString msecs(std::int64_t ms, int format) {
 }
 
 QString size(std::int64_t bytes) {
-    constexpr double kb = 1024.0;
-    const double b = static_cast<double>(bytes);
-    if (bytes < 1024)
-        return QStringLiteral("%1 B").arg(bytes);
-    if (b < kb * kb)
-        return QStringLiteral("%1 KB").arg(b / kb, 0, 'f', 1);
-    if (b < kb * kb * kb)
-        return QStringLiteral("%1 MB").arg(b / (kb * kb), 0, 'f', 1);
-    return QStringLiteral("%1 GB").arg(b / (kb * kb * kb), 0, 'f', 1);
+    // KB/MB/GB in powers of 1024, with one decimal, as Atlas always showed.
+    thread_local const KFormat formatter;
+    return formatter.formatByteSize(static_cast<double>(bytes), 1, KFormat::JEDECBinaryDialect);
 }
 
 bool shouldThumbnail(bool isImage, bool isVideo, std::int64_t size) {
