@@ -231,30 +231,14 @@ MouseArea {
                                     elide: Text.ElideRight
                                 }
 
-                                StyledRect {
-                                    implicitHeight: 28
-                                    implicitWidth: changeText.implicitWidth + 20
-                                    radius: Tokens.rounding.full
-                                    color: changeHover.containsMouse ? Colours.tPalette.m3surfaceContainerHighest : Colours.tPalette.m3surfaceContainerHigh
-
-                                    StyledText {
-                                        id: changeText
-                                        anchors.centerIn: parent
-                                        text: qsTr("Change...")
-                                        font: Tokens.font.label.small
-                                        color: Colours.palette.m3primary
-                                    }
-
-                                    MouseArea {
-                                        id: changeHover
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (typeof openWithModal !== "undefined" && openWithModal) {
-                                                openWithModal.targetPath = root.targetPath;
-                                                openWithModal.expanded = true;
-                                            }
+                                TextButton {
+                                    type: TextButton.Tonal
+                                    isRound: true
+                                    text: qsTr("Change...")
+                                    onClicked: {
+                                        if (typeof openWithModal !== "undefined" && openWithModal) {
+                                            openWithModal.targetPath = root.targetPath;
+                                            openWithModal.expanded = true;
                                         }
                                     }
                                 }
@@ -377,15 +361,12 @@ MouseArea {
                                     color: Colours.palette.m3onSurface
                                     elide: Text.ElideMiddle
                                 }
-                                MaterialIcon {
-                                    text: "content_copy"
-                                    fontStyle: Tokens.font.icon.small
-                                    color: Colours.palette.m3outline
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: FileOperations.copyTextToClipboard(meta.md5)
-                                    }
+                                IconButton {
+                                    type: IconButton.Text
+                                    isRound: true
+                                    icon: "content_copy"
+                                    font: Tokens.font.icon.small
+                                    onClicked: FileOperations.copyTextToClipboard(meta.md5)
                                 }
                             }
                         }
@@ -405,15 +386,12 @@ MouseArea {
                                     color: Colours.palette.m3onSurface
                                     elide: Text.ElideMiddle
                                 }
-                                MaterialIcon {
-                                    text: "content_copy"
-                                    fontStyle: Tokens.font.icon.small
-                                    color: Colours.palette.m3outline
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: FileOperations.copyTextToClipboard(meta.sha1)
-                                    }
+                                IconButton {
+                                    type: IconButton.Text
+                                    isRound: true
+                                    icon: "content_copy"
+                                    font: Tokens.font.icon.small
+                                    onClicked: FileOperations.copyTextToClipboard(meta.sha1)
                                 }
                             }
                         }
@@ -433,15 +411,12 @@ MouseArea {
                                     color: Colours.palette.m3onSurface
                                     elide: Text.ElideMiddle
                                 }
-                                MaterialIcon {
-                                    text: "content_copy"
-                                    fontStyle: Tokens.font.icon.small
-                                    color: Colours.palette.m3outline
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: FileOperations.copyTextToClipboard(meta.sha256)
-                                    }
+                                IconButton {
+                                    type: IconButton.Text
+                                    isRound: true
+                                    icon: "content_copy"
+                                    font: Tokens.font.icon.small
+                                    onClicked: FileOperations.copyTextToClipboard(meta.sha256)
                                 }
                             }
                         }
