@@ -244,7 +244,6 @@ MouseArea {
                     // Category Navigation Tabs
                     SlidingSelector {
                         Layout.fillWidth: true
-                        inactiveColor: Colours.tPalette.m3surfaceContainerHighest
                         model: [
                             { tab: 0, label: qsTr("General"), icon: "tune" },
                             { tab: 1, label: qsTr("View & Sorting"), icon: "grid_view" },

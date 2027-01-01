@@ -205,7 +205,6 @@ MouseArea {
                 id: toolSelector
                 Layout.fillWidth: true
                 buttonHeight: 38
-                inactiveColor: Colours.tPalette.m3surfaceContainerHighest
                 model: root.tools.map(t => ({ label: t.label, icon: t.icon, key: t.key }))
                 valueKey: "key"
                 currentValue: root.tool
@@ -371,7 +370,6 @@ MouseArea {
                             SlidingSelector {
                                 Layout.fillWidth: true
                                 buttonHeight: 38
-                                inactiveColor: Colours.tPalette.m3surfaceContainerHighest
                                 model: root.expanded ? MediaTools.formatsFor(root.sourcePath).map(f => ({ label: "." + f, key: f })) : []
                                 valueKey: "key"
                                 currentValue: root.selectedFormat
@@ -400,7 +398,6 @@ MouseArea {
                                 id: rotateSelector
                                 Layout.fillWidth: true
                                 buttonHeight: 38
-                                inactiveColor: Colours.tPalette.m3surfaceContainerHighest
                                 model: [
                                     { label: "90° CW", icon: "rotate_right", key: "cw" },
                                     { label: "90° CCW", icon: "rotate_left", key: "ccw" },
@@ -455,7 +452,6 @@ MouseArea {
                                 id: ratioSelector
                                 Layout.fillWidth: true
                                 buttonHeight: 38
-                                inactiveColor: Colours.tPalette.m3surfaceContainerHighest
                                 model: [
                                     { label: "16:9", key: "16x9" },
                                     { label: "9:16", key: "9x16" },
@@ -473,7 +469,6 @@ MouseArea {
                                 id: aspectModeSelector
                                 Layout.fillWidth: true
                                 buttonHeight: 38
-                                inactiveColor: Colours.tPalette.m3surfaceContainerHighest
                                 model: [
                                     { label: qsTr("Crop to fit"), icon: "crop", key: "crop" },
                                     { label: qsTr("Pad to fit"), icon: "padding", key: "pad" }
