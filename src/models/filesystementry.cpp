@@ -80,7 +80,9 @@ bool FileSystemEntry::isText() const {
 bool FileSystemEntry::hasThumbnail() const {
     if (m_localPath.isEmpty())
         return false;
-    return format::shouldThumbnail(isImage(), isVideo(), size());
+    // Documents KIO can render a first page of go with images.
+    const bool page = m_mimeType == QLatin1String("application/pdf") || m_mimeType == QLatin1String("application/postscript");
+    return format::shouldThumbnail(isImage() || page, isVideo(), size());
 }
 
 bool FileSystemEntry::isTrashItem() const {
