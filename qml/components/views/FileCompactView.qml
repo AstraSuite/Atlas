@@ -162,6 +162,32 @@ Item {
         gridView.forceActiveFocus();
     }
 
+    // caelestia's FolderContents fades the view out and back in when the
+    // folder changes; the new folder fades in from a quick dip.
+    SequentialAnimation {
+        id: folderFade
+
+        Anim {
+            target: gridView
+            property: "opacity"
+            to: 0
+            type: Anim.FastEffects
+        }
+        Anim {
+            target: gridView
+            property: "opacity"
+            to: 1
+            type: Anim.DefaultEffects
+        }
+    }
+
+    Connections {
+        target: root.model
+        function onPathChanged() {
+            folderFade.restart();
+        }
+    }
+
     GridView {
         id: gridView
         z: 1
@@ -419,13 +445,17 @@ Item {
                 width: parent.width - 6
                 height: parent.height - 4
 
-                radius: Tokens.rounding.small
-                color: folderDropArea.containsDrag
-                    ? Colours.palette.m3primaryContainer
-                    : (compDelegate.isSelected ? Colours.palette.m3secondaryContainer : (compHover.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : Qt.alpha(Colours.tPalette.m3surfaceContainerHigh, 0)))
+                // Selected files are caelestia's primaryContainer pill.
+                radius: Tokens.rounding.full
+                color: Qt.alpha(folderDropArea.containsDrag ? Colours.palette.m3tertiaryContainer : Colours.palette.m3primaryContainer, compDelegate.isSelected || folderDropArea.containsDrag ? 1 : 0)
 
-                // Cut & Hidden & Dragging Files Indication: Darkened / Ghosted Opacity
-                opacity: compDelegate.isDragged ? 0.35 : (compDelegate.isCut ? 0.38 : (compDelegate.isHidden && !AppController.opaqueHidden ? 0.58 : 1.0))
+                Behavior on color {
+                    CAnim {}
+                }
+
+                // Cut and dragged files are ghosted; hidden ones fade their
+                // icon only, as caelestia does.
+                opacity: compDelegate.isDragged ? 0.35 : (compDelegate.isCut ? 0.38 : 1.0)
 
                 // Scale up when dragging over folder
                 scale: folderDropArea.containsDrag ? 1.05 : 1.0
@@ -466,9 +496,12 @@ Item {
                 }
 
 
-                MouseArea {
+                StateLayer {
                     id: compHover
                     anchors.fill: parent
+                    radius: compCard.radius
+                    color: compDelegate.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                    stateOpacity: Colours.tty ? 0 : (containsMouse ? 0.08 : 0)
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.ExtraButton1 | Qt.ExtraButton2
 
@@ -595,6 +628,7 @@ Item {
                         CachingIconImage {
                             anchors.fill: parent
                             implicitSize: root.iconSize
+                            opacity: compDelegate.isHidden && !AppController.opaqueHidden ? 0.5 : 1
 
                             source: {
                                 const file = compDelegate.modelData;
@@ -640,7 +674,7 @@ Item {
                             var name = compDelegate.modelData.name
                             return FileNameHelper.elideFileName(name, this, width, font)
                         }
-                        color: compDelegate.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                        color: compDelegate.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
                         font: Tokens.font.body.small
                         elide: Text.ElideRight
                     }
