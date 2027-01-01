@@ -4,34 +4,37 @@
 
 <h1 align="center">Atlas</h1>
 
-Atlas is a fast, lightweight Material Design 3 file manager built with Rust, Qt 6 and QML.
+Atlas is a fast, lightweight Material Design 3 file manager built with C++, Qt 6, KDE Frameworks 6 and QML.
+
+It needs no desktop shell: Caelestia Shell, Quickshell and Plasma are not required.
 
 ## Dependencies
 
 ### Build Dependencies (Required)
 
-- Rust (stable toolchain) and Cargo
-- A C++17 compiler (GCC or Clang) for the small native layer and cxx-qt's generated code
-- Qt 6.5+ development packages, with `qmake6` on `PATH` (or `QMAKE` set):
-  - `Qt6Core`
-  - `Qt6Gui`
-  - `Qt6Qml`
-  - `Qt6Quick`
+- CMake 3.21+ and a C++20 compiler (GCC or Clang)
+- Qt 6.10+ development packages: Core, Gui, Widgets, Qml, Quick, QuickControls2, Concurrent,
+  Network, Multimedia and ShaderTools
+- KDE Frameworks 6 development packages: KIO, Solid, Bookmarks, FileMetaData, CoreAddons and
+  Service
+
+On Arch Linux:
+
+```bash
+sudo pacman -S --needed cmake qt6-base qt6-declarative qt6-multimedia qt6-shadertools qt6-svg \
+    kio solid kbookmarks kfilemetadata kcoreaddons kservice
+```
 
 ### Runtime Dependencies (Required)
 
-- Qt 6 runtime libraries:
-  - `qt6-declarative` / `qt6-qml`
-  - `qt6-quickcontrols2`
-  - `qt6-quickeffects`
-  - `qt6-svg`
-  - `qt6-multimedia`
+- Qt 6 runtime libraries: `qt6-base`, `qt6-declarative`, `qt6-svg` and `qt6-multimedia`
+- KDE Frameworks 6 runtime libraries: `kio`, `solid`, `kbookmarks`, `kfilemetadata`,
+  `kcoreaddons` and `kservice`
 
 ### Optional Dependencies
 
-- `udisks2`: external drive and partition detection, mounting, and unmounting
-- `gvfs` and `gvfs-backends`: remote network filesystem mounting for SFTP, SMB, FTP, NFS, WebDAV
-- `gio`: command-line URI mounting and volume management
+- `kio-extras`: SFTP, SMB and other network locations, and more thumbnail types
+- `udisks2`: mounting and ejecting external drives
 - `xdg-utils`: default application launching via `xdg-open`
 - `git`: inline repository status, branch tracking, and Git modal operations
 - `ffmpeg`: media tools for video and audio (trim/clip, format conversion, rotate/flip), and `ffprobe` for audio and video details in the preview panel and properties dialog
@@ -44,33 +47,39 @@ Atlas is a fast, lightweight Material Design 3 file manager built with Rust, Qt 
 
 ## Build Instructions
 
-Atlas is written in Rust on Qt 6 through [cxx-qt](https://github.com/KDAB/cxx-qt). The QML,
-fonts and assets are compiled into a single `atlas` binary.
+The QML, fonts and assets are compiled into a single `atlas` binary.
 
 ```bash
 # Build
-cargo build --release
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
 
 # Run file manager locally
-./target/release/atlas
+./build/atlas
 ```
 
 ## Installation
 
 ```bash
-# Build as your user first, then install the binary, its desktop entry and its icon
-cargo build --release
-sudo make install
+# Install the binary, its desktop entry and its icon
+sudo cmake --install build
 
 # Or install to a custom prefix
-make install PREFIX=~/.local
+cmake -B build -DCMAKE_INSTALL_PREFIX=~/.local
+cmake --build build
+cmake --install build
 ```
 
 ### Uninstallation
 
+CMake records what it installed:
+
 ```bash
-sudo make uninstall
+xargs -d '\n' sudo rm -v < build/install_manifest.txt
 ```
+
+Arch Linux users can install the `astra-atlas`, `astra-atlas-git` or `astra-atlas-bin` package
+from the AUR instead (see [packaging/](packaging/README.md)).
 
 ## Documentation
 
@@ -80,5 +89,7 @@ Documentation for working on Atlas is in [docs/](docs/README.md).
 
 This project is licensed under the GNU General Public License v3.0 (GPLv3).
 
-Atlas incorporates design tokens, QML components, animations, and styling derived from [Caelestia Shell](https://github.com/caelestia-dots/shell). Heavy credit and gratitude go to the authors and contributors of Caelestia Shell for their work under the GPLv3 license.
+Atlas incorporates design tokens, QML components, animations, styling and C++ components (blobs, ButtonRow, AnimatedRepeater, the lazy views) derived from [Caelestia Shell](https://github.com/caelestia-dots/shell), copied into the source tree so Atlas runs without it. Heavy credit and gratitude go to the authors and contributors of Caelestia Shell for their work under the GPLv3 license.
+
+Atlas also bundles soramanew's [M3Shapes](https://github.com/soramanew/m3shapes) under the Apache License 2.0. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists every third-party file and its licence.
 
