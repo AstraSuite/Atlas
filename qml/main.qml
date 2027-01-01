@@ -723,6 +723,9 @@ ApplicationWindow {
             }
         }
 
+        // KIO's questions (conflicts, host keys, SSL) asked in Atlas's style.
+        KioPromptModal {}
+
         VectorBloomOverlay {
             id: vectorBloomOverlay
         }
