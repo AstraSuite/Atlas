@@ -9,6 +9,8 @@
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QStandardPaths>
+#include <QProcess>
 #include <QImage>
 #include <QImageReader>
 #include <QKeySequence>
@@ -52,6 +54,67 @@ static void adoptPreviousSettings() {
     target.sync();
 }
 
+// Without a platform theme (no KDE, qt6ct or GTK integration) Qt falls back
+// to hicolor, which has almost no icons. Use the desktop's own theme then,
+// as KDE and GNOME record it, else the first common one installed.
+static bool iconThemeInstalled(const QString& name) {
+    if (name.isEmpty())
+        return false;
+    for (const QString& base : QIcon::themeSearchPaths()) {
+        if (QFileInfo::exists(base + QLatin1Char('/') + name + QStringLiteral("/index.theme")))
+            return true;
+    }
+    return false;
+}
+
+static QString desktopIconTheme() {
+    const QString kdeglobals = QStandardPaths::locate(QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals"));
+    if (!kdeglobals.isEmpty()) {
+        const QString theme = QSettings(kdeglobals, QSettings::IniFormat).value(QStringLiteral("Icons/Theme")).toString();
+        if (iconThemeInstalled(theme))
+            return theme;
+    }
+    for (const char* gtk : { "gtk-4.0/settings.ini", "gtk-3.0/settings.ini" }) {
+        const QString ini = QStandardPaths::locate(QStandardPaths::GenericConfigLocation, QLatin1String(gtk));
+        if (ini.isEmpty())
+            continue;
+        const QString theme = QSettings(ini, QSettings::IniFormat).value(QStringLiteral("Settings/gtk-icon-theme-name")).toString();
+        if (iconThemeInstalled(theme))
+            return theme;
+    }
+    QProcess gsettings;
+    gsettings.start(QStringLiteral("gsettings"), { QStringLiteral("get"), QStringLiteral("org.gnome.desktop.interface"), QStringLiteral("icon-theme") });
+    if (gsettings.waitForFinished(1000) && gsettings.exitCode() == 0) {
+        QString theme = QString::fromUtf8(gsettings.readAllStandardOutput()).trimmed();
+        theme.remove(QLatin1Char('\''));
+        if (iconThemeInstalled(theme))
+            return theme;
+    }
+    for (const char* fallback : { "breeze", "Adwaita", "Papirus", "hicolor" }) {
+        if (iconThemeInstalled(QLatin1String(fallback)))
+            return QLatin1String(fallback);
+    }
+    return {};
+}
+
+static void ensureIconTheme() {
+    const QString current = QIcon::themeName();
+    if (!current.isEmpty() && current != QLatin1String("hicolor") && iconThemeInstalled(current))
+        return;
+    const QString theme = desktopIconTheme();
+    if (!theme.isEmpty())
+        QIcon::setThemeName(theme);
+    // Icons missing from the theme still come from somewhere sensible.
+    if (QIcon::fallbackThemeName().isEmpty() || QIcon::fallbackThemeName() == QLatin1String("hicolor")) {
+        for (const char* fallback : { "breeze", "Adwaita" }) {
+            if (iconThemeInstalled(QLatin1String(fallback)) && theme != QLatin1String(fallback)) {
+                QIcon::setFallbackThemeName(QLatin1String(fallback));
+                break;
+            }
+        }
+    }
+}
+
 void setupApplication(const QString& version) {
     QGuiApplication::setApplicationName("atlas");
     QGuiApplication::setApplicationDisplayName("Atlas");
@@ -63,6 +126,7 @@ void setupApplication(const QString& version) {
     QFontDatabase::addApplicationFont(":/qt/qml/atlas/assets/fonts/GoogleSansFlex.ttf");
     QFontDatabase::addApplicationFont(":/qt/qml/atlas/assets/fonts/MaterialSymbolsRounded.ttf");
     QGuiApplication::setWindowIcon(QIcon(":/qt/qml/atlas/assets/atlas.svg"));
+    ensureIconTheme();
     // Initialise the icon theme engine on the main thread.
     (void)QIcon::fromTheme("folder");
 }
