@@ -432,7 +432,7 @@ MouseArea {
             StateLayer {
                 id: itemHover
                 hoverEnabled: true
-                showHoverBackground: !Colours.tty
+                stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                 onContainsMouseChanged: {
                     if (modelData.hasSubmenu) {
                         if (containsMouse) {
@@ -521,7 +521,7 @@ MouseArea {
             StateLayer {
                 id: subHover
                 hoverEnabled: true
-                showHoverBackground: !Colours.tty
+                stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                 onClicked: {
                     root.expanded = false;
                     root.submenuOpen = false;

@@ -192,7 +192,7 @@ MouseArea {
 
                         StateLayer {
                             id: itemState
-                            showHoverBackground: !Colours.tty
+                            stateOpacity: !Colours.tty && (containsMouse || manualHoverOverride) ? 0.08 : 0
                             topLeftRadius: parent.topLeftRadius
                             topRightRadius: parent.topRightRadius
                             bottomLeftRadius: parent.bottomLeftRadius
