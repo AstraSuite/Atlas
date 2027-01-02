@@ -84,7 +84,7 @@ target_link_libraries(atlas PRIVATE
     KF6::KIOCore KF6::KIOGui KF6::KIOWidgets KF6::KIOFileWidgets KF6::Bookmarks KF6::Solid KF6::FileMetaData KF6::CoreAddons KF6::Service)
 
 install(TARGETS atlas RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(FILES assets/atlas.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES assets/atlas.desktop assets/atlas-picker.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES assets/atlas.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES assets/atlas.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/pixmaps)
 

@@ -53,10 +53,12 @@ _raw="https://raw.githubusercontent.com/AstraSuite/Atlas/v${pkgver}"
 source=(
 	"${_pkgname}-v${pkgver}::https://github.com/AstraSuite/Atlas/releases/download/v${pkgver}/${_pkgname}-v${pkgver}"
 	"atlas-${pkgver}.desktop::${_raw}/assets/atlas.desktop"
+	"atlas-picker-${pkgver}.desktop::${_raw}/assets/atlas-picker.desktop"
 	"atlas-${pkgver}.svg::${_raw}/assets/atlas.svg"
 	"LICENSE-${pkgver}::${_raw}/LICENSE"
 )
 sha256sums=('SKIP'
+            'SKIP'
             'SKIP'
             'SKIP'
             'SKIP')
@@ -64,6 +66,7 @@ sha256sums=('SKIP'
 package() {
 	install -Dm755 "${_pkgname}-v${pkgver}" "${pkgdir}/usr/bin/atlas"
 	install -Dm644 "atlas-${pkgver}.desktop" "${pkgdir}/usr/share/applications/atlas.desktop"
+	install -Dm644 "atlas-picker-${pkgver}.desktop" "${pkgdir}/usr/share/applications/atlas-picker.desktop"
 	install -Dm644 "atlas-${pkgver}.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/atlas.svg"
 	install -Dm644 "atlas-${pkgver}.svg" "${pkgdir}/usr/share/pixmaps/atlas.svg"
 	install -Dm644 "LICENSE-${pkgver}" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"

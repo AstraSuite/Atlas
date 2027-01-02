@@ -23,6 +23,10 @@ int main(int argc, char** argv) {
     // A QApplication rather than a QGuiApplication: KIO's widget-side jobs
     // (service menus, open-with, error dialogs) need one. The UI is QML.
     QApplication app(argc, argv);
+    // The picker gets its own app id, so compositor rules can float and size
+    // it like a dialog without touching the file manager's windows.
+    if (!atlas::cli::options().pickMode.isEmpty())
+        QGuiApplication::setDesktopFileName(QStringLiteral("atlas-picker"));
     atlas::native::setupApplication(version);
     // KIO's questions (conflicts, host keys, SSL) in Atlas's QML, not widgets.
     atlas::installKioPrompts();

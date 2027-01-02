@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Atlas File Chooser
+Comment=Choose files for another program
+Exec=atlas --pick open
+Icon=atlas
+Terminal=false
+Type=Application
+NoDisplay=true
