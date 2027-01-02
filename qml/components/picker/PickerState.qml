@@ -12,6 +12,12 @@ QtObject {
     property var cwdStack: []
     property bool showHidden
     property string search
+    // Off: the search filters the open folder. On: it searches every subfolder too.
+    property bool searchSubfolders
+    // 0 icons, 1 details, 2 compact, as in the file manager.
+    property int viewMode
+    // Icon size, shared with the file manager's zoom (48 to 180).
+    property real zoom: 80
     // [{ path, name, isDir, size, mime }], the last one being "current".
     property var selected: []
 
@@ -19,6 +25,8 @@ QtObject {
     readonly property bool folderMode: Picker.mode === "folder"
     readonly property string cwdPath: cwd.join("/") || "/"
     readonly property var selectedPath: selected.length > 0 ? selected[selected.length - 1] : null
+    // Listing search results from every subfolder rather than the folder.
+    readonly property bool deepSearching: searchSubfolders && !save && search.trim().length > 0
 
     readonly property string confirmLabel: {
         if (Picker.acceptLabel.length > 0)
@@ -76,6 +84,14 @@ QtObject {
 
     function cdToPath(path: string): void {
         cdTo(splitPath(path));
+    }
+
+    function zoomIn(): void {
+        zoom = Math.min(180, zoom + 16);
+    }
+
+    function zoomOut(): void {
+        zoom = Math.max(48, zoom - 16);
     }
 
     function cdBack(): void {
