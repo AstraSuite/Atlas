@@ -31,7 +31,8 @@ int main(int argc, char** argv) {
     engine.addImageProvider(QStringLiteral("icon"), new atlas::core::IconImageProvider());
     engine.addImageProvider(QStringLiteral("thumb"), new atlas::core::ThumbnailImageProvider());
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.loadFromModule(QStringLiteral("atlas"), QStringLiteral("Main"));
+    // atlas --pick: the file chooser window instead of the file manager.
+    engine.loadFromModule(QStringLiteral("atlas"), atlas::cli::options().pickMode.isEmpty() ? QStringLiteral("Main") : QStringLiteral("PickerWindow"));
 
     return app.exec();
 }
