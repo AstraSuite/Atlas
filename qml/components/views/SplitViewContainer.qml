@@ -9,6 +9,8 @@ StyledRect {
     property real zoomSize: 80
     property string searchQuery: ""
     property bool searchSubfolders: false
+    // Glob patterns to list files by (the file chooser's file types); folders always show.
+    property var nameFilters: []
     readonly property bool isSplit: activeTab && activeTab.isSplit
     readonly property int activePane: activeTab ? activeTab.activePane : 0
     property real splitRatio: 0.5
@@ -183,6 +185,7 @@ StyledRect {
 
             FileSystemModel {
                 id: mainModel
+                nameFilters: root.nameFilters
                 path: root.activeTab ? root.activeTab.currentPath : ""
                 searchQuery: (root.isSplit && root.activePane === 1) ? "" : root.searchQuery
                 searchSubfolders: root.searchSubfolders
@@ -314,6 +317,7 @@ StyledRect {
 
             FileSystemModel {
                 id: splitModel
+                nameFilters: root.nameFilters
                 path: (root.activeTab && root.activeTab.splitPath) ? root.activeTab.splitPath : ""
                 searchQuery: (root.isSplit && root.activePane === 1) ? root.searchQuery : ""
                 searchSubfolders: root.searchSubfolders
