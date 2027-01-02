@@ -15,5 +15,7 @@ are for people working on it.
 - [Opening files](opening-files.md): default applications, Open With, `mimeapps.list` and
   terminal applications.
 - [Custom actions](custom-actions.md): user scripts and service menus in the context menu.
+- [Picking files](picker.md): `atlas --pick`, the file chooser other programs (such as
+  Wormhole's portal) open, and what it prints.
 - [Theming](theming.md): the Material 3 palette, KiiteShell's and Caelestia's schemes,
   the TTY look, tokens, fonts and Papirus folder colours.
