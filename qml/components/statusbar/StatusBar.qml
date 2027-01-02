@@ -13,6 +13,12 @@ StyledRect {
     // The one selected file or folder, if exactly one is selected.
     property var selectedEntry: null
     property real zoomLevel: 80
+    // The file chooser: no git or operations buttons, and its own buttons
+    // (file types, Select, Cancel) at the end instead.
+    property bool picker: false
+    property alias trailing: trailingRow.data
+    // Shown in place of the folder summary, e.g. the chooser's warnings.
+    property string message: ""
     signal zoomChanged(real level)
     signal gitRequested()
     signal operationsRequested()
@@ -95,19 +101,90 @@ StyledRect {
 
             StyledText {
                 anchors.left: parent.left
-                anchors.right: parent.right
+                anchors.right: zoomRow.left
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.margins: Colours.tty ? 0 : Tokens.padding.large
+                anchors.leftMargin: Colours.tty ? 0 : Tokens.padding.large
+                anchors.rightMargin: Tokens.spacing.small
 
                 animate: true
-                text: root.infoText
+                text: root.message.length > 0 ? root.message : root.infoText
                 color: Colours.tty ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3onSurface
                 elide: Text.ElideRight
+            }
+
+            // Compact Zoom Slider with Material Icons
+            RowLayout {
+                id: zoomRow
+
+                anchors.right: parent.right
+                anchors.rightMargin: Colours.tty ? 0 : Tokens.padding.small
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Tokens.spacing.extraSmall
+
+                // TTY: `zoom ████▌░░░ 96`, as KiiteShell labels its sliders
+                StyledText {
+                    visible: Colours.tty
+                    text: qsTr("zoom")
+                    color: Colours.palette.m3outline
+                    font: Tokens.font.body.medium
+                }
+
+                IconButton {
+                    visible: !Colours.tty
+                    type: IconButton.Text
+                    isRound: true
+                    icon: "photo_size_select_small"
+                    font: Tokens.font.icon.small
+                    inactiveOnColour: zoomSlider.value <= 0.1 ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                    onClicked: root.zoomChanged(48)
+
+                    StyledToolTip {
+                        text: qsTr("Small icons")
+                        visible: parent.hovered
+                        y: -height - Tokens.padding.extraSmall
+                    }
+                }
+                StyledSlider {
+                    id: zoomSlider
+                    implicitWidth: 80
+                    implicitHeight: 6
+                    from: 0.0
+                    to: 1.0
+                    value: (root.zoomLevel - 48) / (180 - 48)
+
+                    onInteraction: v => {
+                        let level = 48 + v * (180 - 48);
+                        root.zoomChanged(level);
+                    }
+                }
+
+                StyledText {
+                    visible: Colours.tty
+                    text: Math.round(root.zoomLevel)
+                    color: Colours.palette.m3onSurface
+                    font: Tokens.font.body.medium
+                }
+
+                IconButton {
+                    visible: !Colours.tty
+                    type: IconButton.Text
+                    isRound: true
+                    icon: "photo_size_select_large"
+                    font: Tokens.font.icon.small
+                    inactiveOnColour: zoomSlider.value >= 0.9 ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                    onClicked: root.zoomChanged(180)
+
+                    StyledToolTip {
+                        text: qsTr("Large icons")
+                        visible: parent.hovered
+                        y: -height - Tokens.padding.extraSmall
+                    }
+                }
             }
         }
 
         IconTextButton {
-            visible: GitManager.isGitRepo && GitManager.branchName.length > 0
+            visible: !root.picker && GitManager.isGitRepo && GitManager.branchName.length > 0
             Layout.fillHeight: true
             type: TextButton.Tonal
             isRound: true
@@ -128,70 +205,6 @@ StyledRect {
                 y: -height - Tokens.padding.extraSmall
             }
         }
-        // Compact Zoom Slider with Material Icons
-        RowLayout {
-            spacing: Tokens.spacing.extraSmall
-
-            // TTY: `zoom ████▌░░░ 96`, as KiiteShell labels its sliders
-            StyledText {
-                visible: Colours.tty
-                text: qsTr("zoom")
-                color: Colours.palette.m3outline
-                font: Tokens.font.body.medium
-            }
-
-            IconButton {
-                visible: !Colours.tty
-                type: IconButton.Text
-                isRound: true
-                icon: "photo_size_select_small"
-                font: Tokens.font.icon.small
-                inactiveOnColour: zoomSlider.value <= 0.1 ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-                onClicked: root.zoomChanged(48)
-
-                StyledToolTip {
-                    text: qsTr("Small icons")
-                    visible: parent.hovered
-                    y: -height - Tokens.padding.extraSmall
-                }
-            }
-            StyledSlider {
-                id: zoomSlider
-                implicitWidth: 80
-                implicitHeight: 6
-                from: 0.0
-                to: 1.0
-                value: (root.zoomLevel - 48) / (180 - 48)
-
-                onInteraction: v => {
-                    let level = 48 + v * (180 - 48);
-                    root.zoomChanged(level);
-                }
-            }
-
-            StyledText {
-                visible: Colours.tty
-                text: Math.round(root.zoomLevel)
-                color: Colours.palette.m3onSurface
-                font: Tokens.font.body.medium
-            }
-
-            IconButton {
-                visible: !Colours.tty
-                type: IconButton.Text
-                isRound: true
-                icon: "photo_size_select_large"
-                font: Tokens.font.icon.small
-                inactiveOnColour: zoomSlider.value >= 0.9 ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-                onClicked: root.zoomChanged(180)
-
-                StyledToolTip {
-                    text: qsTr("Large icons")
-                    visible: parent.hovered
-                    y: -height - Tokens.padding.extraSmall
-                }
-            }        }
-
         // TTY shows a running file operation as a text bar
         RowLayout {
             visible: Colours.tty && FileOperations.progress.running
@@ -215,6 +228,7 @@ StyledRect {
 
             readonly property bool activityRunning: FileOperations.progress.running || CatboxUploader.isUploading || MediaTools.busy
 
+            visible: !root.picker
             Layout.fillHeight: true
             implicitWidth: height
             type: IconButton.Tonal
@@ -236,5 +250,14 @@ StyledRect {
                 visible: parent.hovered
                 y: -height - Tokens.padding.extraSmall
             }
-        }    }
+        }
+
+        RowLayout {
+            id: trailingRow
+
+            visible: children.length > 0
+            Layout.fillHeight: true
+            spacing: Tokens.spacing.extraSmall
+        }
+    }
 }
