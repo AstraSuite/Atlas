@@ -46,7 +46,7 @@ Item {
 
             StyledText {
                 anchors.left: parent.left
-                anchors.right: parent.right
+                anchors.right: zoomRow.left
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.margins: Tokens.padding.large
 
@@ -68,6 +68,75 @@ Item {
                     return qsTr("\"%1\" | %2 | %3").arg(entry.name).arg(entry.size).arg(entry.mime);
                 }
                 elide: Text.ElideRight
+            }
+
+            // The status bar's zoom slider, as in the file manager.
+            RowLayout {
+                id: zoomRow
+
+                anchors.right: parent.right
+                anchors.rightMargin: Tokens.padding.small
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Tokens.spacing.extraSmall
+
+                // TTY: `zoom ████▌░░░ 96`, as KiiteShell labels its sliders
+                StyledText {
+                    visible: Colours.tty
+                    text: qsTr("zoom")
+                    color: Colours.palette.m3outline
+                    font: Tokens.font.body.medium
+                }
+
+                IconButton {
+                    visible: !Colours.tty
+                    type: IconButton.Text
+                    isRound: true
+                    icon: "photo_size_select_small"
+                    font: Tokens.font.icon.small
+                    inactiveOnColour: zoomSlider.value <= 0.1 ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                    onClicked: root.dState.zoom = 48
+
+                    StyledToolTip {
+                        text: qsTr("Small icons")
+                        visible: parent.hovered
+                        y: -height - Tokens.padding.extraSmall
+                    }
+                }
+
+                StyledSlider {
+                    id: zoomSlider
+
+                    implicitWidth: 80
+                    implicitHeight: 6
+                    from: 0.0
+                    to: 1.0
+                    value: (root.dState.zoom - 48) / (180 - 48)
+
+                    onInteraction: v => root.dState.zoom = 48 + v * (180 - 48)
+                }
+
+                StyledText {
+                    visible: Colours.tty
+                    text: Math.round(root.dState.zoom)
+                    color: Colours.palette.m3onSurface
+                    font: Tokens.font.body.medium
+                }
+
+                IconButton {
+                    visible: !Colours.tty
+                    type: IconButton.Text
+                    isRound: true
+                    icon: "photo_size_select_large"
+                    font: Tokens.font.icon.small
+                    inactiveOnColour: zoomSlider.value >= 0.9 ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                    onClicked: root.dState.zoom = 180
+
+                    StyledToolTip {
+                        text: qsTr("Large icons")
+                        visible: parent.hovered
+                        y: -height - Tokens.padding.extraSmall
+                    }
+                }
             }
         }
 
