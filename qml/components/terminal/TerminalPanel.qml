@@ -4,7 +4,6 @@
 
 import QtCore
 import QtQuick
-import atlas
 
 Item {
     id: root

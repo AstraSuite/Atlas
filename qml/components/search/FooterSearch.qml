@@ -6,8 +6,6 @@
 // and drops it when the folder changes.
 
 import QtQuick
-import "../controls"
-import atlas
 
 StyledTextField {
     id: root

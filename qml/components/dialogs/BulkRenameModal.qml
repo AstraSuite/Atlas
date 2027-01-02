@@ -1,10 +1,6 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import "../"
-import "../containers"
-import "../controls"
-import atlas
 
 MouseArea {
     id: root
@@ -1234,7 +1230,7 @@ MouseArea {
                             boundsBehavior: Flickable.StopAtBounds
                             spacing: 4
 
-                            ScrollBar.vertical: StyledScrollBar {
+                            Controls.ScrollBar.vertical: StyledScrollBar {
                                 flickable: previewList
                             }
 

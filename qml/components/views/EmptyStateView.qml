@@ -9,9 +9,6 @@
 import QtQuick
 import QtQuick.Layouts
 import AtlasShapes
-import "../"
-import "../controls"
-import atlas
 
 MouseArea {
     id: root

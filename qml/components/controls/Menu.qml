@@ -2,9 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import atlas
-import "../"
-import "../effects"
 
 MouseArea {
     id: root

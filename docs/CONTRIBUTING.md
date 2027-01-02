@@ -50,8 +50,8 @@ seconds and fails on any QML error or binding loop in the log. Run the same chec
 opening a pull request:
 
 ```sh
-QT_QPA_PLATFORM=offscreen QT_LOGGING_TO_CONSOLE=1 timeout 20 ./build/atlas "$HOME" > run.log 2>&1
-grep -aiE '\.qml:[0-9]+.*(error|is not a type|Cannot |Unable to assign|TypeError)|binding loop' run.log
+QT_QPA_PLATFORM=offscreen QT_ASSUME_STDERR_HAS_CONSOLE=1 timeout 20 ./build/atlas "$HOME" > run.log 2>&1
+grep -aiE '\.qml:[0-9]+.*(error|is not a type|Cannot |Unable to assign|TypeError|is ambiguous)|failed to load component|binding loop' run.log
 ```
 
 `cmake --build build --target atlas_qmllint` lints every QML file, including dialogs the
@@ -100,8 +100,9 @@ simpler approach fails is worth a comment. Longer explanations belong in `docs/`
 - QObjects QML sees live under `src/app`, `src/models`, `src/services` and `src/theme`. See
   [Architecture](architecture.md).
 - New services are QML singletons (`QML_ELEMENT` and `QML_SINGLETON`, or the
-  `ATLAS_SINGLETON` macro when other C++ code needs the instance). QML files that use them
-  need `import atlas`.
+  `ATLAS_SINGLETON` macro when other C++ code needs the instance). Because all QML files
+  belong to the `atlas` module under `QTP0004`, they are in scope across `qml/` without
+  relative directory imports or `import atlas`.
 - Use KDE Frameworks for file work: `KFileItem` for entries, KIO jobs for copying, moving,
   listing and opening, Solid for drives, KService for applications. A KIO job that may ask
   the user something goes through `attachPrompts(job)` so its question reaches

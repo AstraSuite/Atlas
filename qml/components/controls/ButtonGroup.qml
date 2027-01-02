@@ -3,7 +3,6 @@
 // labelKey and iconKey); the first and last items get the rounded ends.
 
 import QtQuick
-import atlas
 
 ButtonRow {
     id: root

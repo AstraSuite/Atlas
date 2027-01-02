@@ -7,10 +7,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import atlas
-import "../"
-import "../containers"
-import "../controls"
 
 Item {
     id: root

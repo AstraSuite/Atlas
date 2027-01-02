@@ -1,5 +1,4 @@
 import QtQuick
-import atlas
 
 // A TTY menu row, `▶ label          ^C`: lower case, no icon, the hovered row
 // marked and raised, its shortcut (or `›` for a submenu) dim on the right.

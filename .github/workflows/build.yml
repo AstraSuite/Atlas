@@ -47,13 +47,23 @@ jobs:
       - name: Build
         run: cmake --build build
 
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure
+
       - name: Start without QML errors
         run: |
           set -o pipefail
-          QT_QPA_PLATFORM=offscreen QT_LOGGING_TO_CONSOLE=1 \
-            timeout 20 ./build/atlas "$HOME" > run.log 2>&1 || true
+          ec=0
+          QT_QPA_PLATFORM=offscreen QT_ASSUME_STDERR_HAS_CONSOLE=1 \
+            timeout 20 ./build/atlas "$HOME" > run.log 2>&1 || ec=$?
 
-          if grep -aiE '\.qml:[0-9]+.*(error|is not a type|Cannot |Unable to assign|TypeError)|binding loop' run.log; then
+          if [ "$ec" -ne 124 ]; then
+            cat run.log
+            echo "::error::atlas exited early with status $ec instead of staying running"
+            exit 1
+          fi
+
+          if grep -aiE '\.qml:[0-9]+.*(error|is not a type|Cannot |Unable to assign|TypeError|is ambiguous)|failed to load component|binding loop' run.log; then
             echo "::error::QML errors on startup, see the matches above"
             exit 1
           fi

@@ -1,7 +1,5 @@
 import QtQuick
 import QtQuick.Templates as T
-import atlas
-import "controls"
 
 T.ScrollBar {
     id: root

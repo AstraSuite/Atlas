@@ -1,5 +1,4 @@
 import QtQuick
-import atlas
 
 // TTY's box: a square 1px border with its title set into the top edge, the
 // edge breaking for it, as KiiteShell draws its panels. Lay it over a

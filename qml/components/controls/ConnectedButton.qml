@@ -3,8 +3,6 @@
 // as Material 3 Expressive's connected button groups do.
 
 import QtQuick
-import atlas
-import "../"
 
 IconTextButton {
     id: root

@@ -1,5 +1,4 @@
 import QtQuick
-import atlas
 
 // A file's picture: its thumbnail (image://thumb) when there is one, else
 // `fallbackSource` (usually the theme icon), loaded asynchronously at the

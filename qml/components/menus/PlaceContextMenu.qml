@@ -1,7 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import "../"
-import atlas
 
 MouseArea {
     id: root

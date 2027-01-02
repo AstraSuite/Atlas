@@ -21,7 +21,7 @@ provenance noted at the top of each file and in `THIRD_PARTY_NOTICES.md`.
 | `src/util/` | Paths and XDG dirs, process launching, settings, formatting, recent files, icon lookup (`icons.cpp`), and `qthelpers.cpp` for application setup. |
 | `src/vendor/caelestia/` | caelestia-shell's C++ components, vendored: the blob frame (`BlobGroup`, `BlobRect`, `BlobInvertedRect`), `ButtonRow`, `AnimatedRepeater`, `LazyGridView`, `LazyListView`, `FilterModel` and the pure helpers of `CUtils`. |
 | `third_party/m3shapes/` | soramanew's M3Shapes (Apache-2.0), built as the static `AtlasShapes` QML plugin. |
-| `qml/main.qml` | The window, the blob frame, the tab/split container, the footer search, every modal, and the global shortcuts. |
+| `qml/Main.qml` | The window, the blob frame, the tab/split container, the footer search, every modal, and the global shortcuts. |
 | `qml/components/` | The component library and the feature UI, grouped by folder (`views`, `navigation`, `tabs`, `search`, `statusbar`, `dialogs`, `menus`, `panels`, `media`, `settings`, `controls`, `containers`). |
 | `assets/` | Fonts, the icon, the desktop entry and the Material Symbols name list. |
 | `CMakeLists.txt` | Globs every source, QML file and asset into the `atlas` QML module at `qrc:/qt/qml/atlas/...`. Header basenames must be unique, because qmltyperegistrar includes headers by file name. |
@@ -32,7 +32,7 @@ provenance noted at the top of each file and in `THIRD_PARTY_NOTICES.md`.
 banding), and creates a `QApplication`: KIO's widget-side jobs need one, though no widget is
 ever shown. It then copies settings from the old `prism` organisation on first run,
 registers the bundled fonts, installs Atlas's prompts as KIO's job UI, adds the image
-providers and loads `qrc:/qt/qml/atlas/qml/main.qml`.
+providers and loads `Main` from the `atlas` QML module via `loadFromModule`.
 
 | Option | Effect |
 |--------|--------|
@@ -50,7 +50,9 @@ them: `TabManager` opens the given folder in its current tab, `AppController` ap
 
 Every service is a QML singleton in the `atlas` module (`QML_ELEMENT` and `QML_SINGLETON`,
 through the `ATLAS_SINGLETON` macro in `src/util/singleton.hpp`), created by the engine the
-first time QML uses it. QML files reach them with `import atlas`:
+first time QML uses it. Because all QML files belong to the `atlas` module, both C++
+singletons and QML components are in scope across `qml/` without explicit relative or
+self-imports:
 
 | Name | Source | Role |
 |------|--------|------|
@@ -130,6 +132,6 @@ missing, so settings from before the rename still load.
 ## Easter eggs
 
 `atlas://` addresses typed in the address bar go to
-`AppIntegration.handleCustomProtocol`, which returns an id that `main.qml` turns into a
+`AppIntegration.handleCustomProtocol`, which returns an id that `Main.qml` turns into a
 hidden overlay (`VectorBloomOverlay`, `RunnerGameModal`). The addresses are obfuscated in
 the source on purpose.

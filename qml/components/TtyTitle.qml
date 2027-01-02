@@ -1,5 +1,4 @@
 import QtQuick
-import atlas
 
 // A TTY title, printed the way KiiteShell's are: in bursts of a few
 // characters, now and then stalling, as over a slow modem, with a couple of

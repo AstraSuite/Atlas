@@ -5,8 +5,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Templates
-import atlas
-import "../"
 
 ProgressBar {
     id: root

@@ -4,9 +4,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../"
-import "../controls"
-import atlas
 
 ColumnLayout {
     id: root

@@ -9,8 +9,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Templates as T
-import "../"
-import atlas
 
 T.Slider {
     id: root

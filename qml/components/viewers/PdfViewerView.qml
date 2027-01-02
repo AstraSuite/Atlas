@@ -3,9 +3,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Pdf
-import "../"
-import "../controls"
-import atlas
 
 ColumnLayout {
     id: root

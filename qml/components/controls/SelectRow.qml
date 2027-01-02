@@ -3,9 +3,6 @@
 
 import QtQuick
 import QtQuick.Layouts
-import atlas
-import "../"
-import "../containers"
 
 ConnectedRect {
     id: root

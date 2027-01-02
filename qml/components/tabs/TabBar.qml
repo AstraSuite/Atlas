@@ -1,7 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import "../"
-import atlas
 
 StyledRect {
     id: root

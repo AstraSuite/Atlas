@@ -1,8 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import "../"
-import "../controls"
-import atlas
 
 // Modal key-recorder used by the Shortcuts settings tab. While open it sets
 // ShortcutManager.recording so every AppShortcut is disabled and cannot steal

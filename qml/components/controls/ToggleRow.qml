@@ -5,9 +5,6 @@
 
 import QtQuick
 import QtQuick.Layouts
-import atlas
-import "../"
-import "../containers"
 
 StyledSwitch {
     id: root

@@ -4,7 +4,6 @@
 import QtQuick
 import QtQuick.Window
 import QMLTermWidget
-import atlas
 
 Item {
     id: root

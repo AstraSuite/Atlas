@@ -3,8 +3,6 @@
 
 import QtQuick
 import QtQuick.Layouts
-import atlas
-import ".."
 
 ButtonBase {
     id: root

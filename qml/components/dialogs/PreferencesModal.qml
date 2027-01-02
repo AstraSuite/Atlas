@@ -1,11 +1,6 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import "../"
-import "../containers"
-import "../controls"
-import "../settings"
-import atlas
 
 MouseArea {
     id: root
@@ -325,7 +320,7 @@ MouseArea {
                                 fadeAmount: 0.08
                                 boundsBehavior: Flickable.StopAtBounds
 
-                                ScrollBar.vertical: StyledScrollBar {
+                                Controls.ScrollBar.vertical: StyledScrollBar {
                                     flickable: tab0Flickable
                                 }
 
@@ -779,7 +774,7 @@ MouseArea {
                                 fadeAmount: 0.08
                                 boundsBehavior: Flickable.StopAtBounds
 
-                                ScrollBar.vertical: StyledScrollBar {
+                                Controls.ScrollBar.vertical: StyledScrollBar {
                                     flickable: tab1Flickable
                                 }
 
@@ -1006,7 +1001,7 @@ MouseArea {
                                 fadeAmount: 0.08
                                 boundsBehavior: Flickable.StopAtBounds
 
-                                ScrollBar.vertical: StyledScrollBar {
+                                Controls.ScrollBar.vertical: StyledScrollBar {
                                     flickable: tab2Flickable
                                 }
 
@@ -1115,7 +1110,7 @@ MouseArea {
                                 fadeAmount: 0.08
                                 boundsBehavior: Flickable.StopAtBounds
 
-                                ScrollBar.vertical: StyledScrollBar {
+                                Controls.ScrollBar.vertical: StyledScrollBar {
                                     flickable: tab3Flickable
                                 }
 
