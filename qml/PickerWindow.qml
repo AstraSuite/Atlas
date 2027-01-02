@@ -38,7 +38,7 @@ Controls.ApplicationWindow {
     // The paths accepting would return, or [] when it can't yet.
     readonly property var choice: {
         if (save) {
-            const name = nameField.text;
+            const name = footerSearch.text;
             if (name.length === 0 || name.indexOf("/") !== -1)
                 return [];
             return [(cwd === "/" ? "" : cwd) + "/" + name];
@@ -69,7 +69,7 @@ Controls.ApplicationWindow {
     function openItem(item): void {
         if (save) {
             selectName(item.name);
-            nameField.forceActiveFocus();
+            footerSearch.forceActiveFocus();
         } else if (!folderMode) {
             Picker.accept([item.path]);
         }
@@ -77,9 +77,9 @@ Controls.ApplicationWindow {
 
     // The name, with the part before the extension selected to type over.
     function selectName(name: string): void {
-        nameField.text = name;
+        footerSearch.text = name;
         const dot = name.indexOf(".");
-        nameField.select(0, dot > 0 ? dot : name.length);
+        footerSearch.select(0, dot > 0 ? dot : name.length);
     }
 
     title: {
@@ -108,7 +108,7 @@ Controls.ApplicationWindow {
         if (save) {
             if (Picker.suggestedName)
                 selectName(Picker.suggestedName);
-            nameField.forceActiveFocus();
+            footerSearch.forceActiveFocus();
         } else {
             splitContainer.focusActiveView();
         }
@@ -157,7 +157,7 @@ Controls.ApplicationWindow {
                 borderLeft: sidebar.width
                 borderRight: previewPanel.width > 0 ? previewPanel.width : Tokens.padding.small
                 borderTop: navBar.height
-                borderBottom: footer.height
+                borderBottom: statusBar.height
             }
 
             BlobRect {
@@ -165,7 +165,7 @@ Controls.ApplicationWindow {
 
                 x: sidebar.width + searchWrapper.x + footerSearch.x - Tokens.padding.large
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: footer.height - (searchWrapper.open ? 0 : searchWrapper.realHeight + 5)
+                anchors.bottomMargin: statusBar.height - (searchWrapper.open ? 0 : searchWrapper.realHeight + 5)
 
                 implicitWidth: footerSearch.width + Tokens.padding.large * 2
                 implicitHeight: searchWrapper.realHeight
@@ -225,7 +225,8 @@ Controls.ApplicationWindow {
                         zoomSize: window.zoomLevel
                         nameFilters: Picker.patterns
                         // The address bar's subfolder search wins over the footer filter.
-                        searchQuery: navBar.deepQuery.length > 0 ? navBar.deepQuery : footerSearch.text
+                        // Saving, the footer field holds the name instead of a filter.
+                        searchQuery: navBar.deepQuery.length > 0 ? navBar.deepQuery : (window.save ? "" : footerSearch.text)
                         searchSubfolders: navBar.deepQuery.length > 0
 
                         onItemOpened: (item, pane) => window.openItem(item)
@@ -239,11 +240,12 @@ Controls.ApplicationWindow {
                     }
                 }
 
-                // caelestia-shell's footer search, as in the file manager.
+                // caelestia-shell's footer search, as in the file manager. Saving,
+                // it stays up as the name to save as.
                 Item {
                     id: searchWrapper
 
-                    readonly property bool open: footerSearch.text.length > 0 || footerSearch.activeFocus
+                    readonly property bool open: window.save || footerSearch.text.length > 0 || footerSearch.activeFocus
                     readonly property int realHeight: footerSearch.implicitHeight + footerSearch.anchors.topMargin + Tokens.padding.extraSmall
 
                     Layout.fillWidth: true
@@ -259,6 +261,9 @@ Controls.ApplicationWindow {
                         anchors.top: parent.top
                         anchors.topMargin: Tokens.padding.medium
                         results: splitContainer
+                        nameEntry: window.save
+                        placeholderText: window.save ? qsTr("Save as") : qsTr("Search")
+                        onSubmitted: window.accept()
 
                         transform: Matrix4x4 {
                             matrix: searchBg.deformMatrix
@@ -276,92 +281,67 @@ Controls.ApplicationWindow {
                     }
                 }
 
-                ColumnLayout {
-                    id: footer
+                StatusBar {
+                    id: statusBar
 
                     Layout.fillWidth: true
-                    spacing: 0
+                    picker: true
+                    activeModel: splitContainer.activeModel
+                    activeTab: TabManager.currentTab
+                    zoomLevel: window.zoomLevel
+                    selectedCount: splitContainer.selectedPaths.length
+                    selectedName: splitContainer.selectedPaths.length === 1 ? splitContainer.selectedPaths[0].split("/").pop() : ""
+                    selectedEntry: window.selectedEntries.length === 1 ? window.selectedEntries[0] : null
+                    message: window.replacing ? qsTr("\"%1\" is already here, and will be replaced").arg(footerSearch.text) : ""
+                    onZoomChanged: level => window.zoomLevel = level
 
-                    // Saving: the name to save as, over the status bar.
-                    StyledTextField {
-                        id: nameField
+                    trailing: [
+                        SplitButton {
+                            id: filterButton
 
-                        visible: window.save
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.topMargin: Tokens.padding.medium
-                        Layout.preferredWidth: Math.max(Tokens.sizes.fileDialog.minSearchWidth, footer.width * 0.7)
-                        radius: Tokens.rounding.small
-                        verticalPadding: Tokens.padding.small
-                        placeholderText: qsTr("Save as")
-                        persistentSelection: true
+                            // The file types offered, as menu items.
+                            property list<MenuItem> filterItems
 
-                        Keys.onReturnPressed: window.accept()
-                        Keys.onEnterPressed: window.accept()
-                        Keys.onEscapePressed: Picker.cancel()
-                    }
+                            visible: filterItems.length > 1
+                            Layout.fillHeight: true
+                            Layout.rightMargin: Tokens.spacing.small
+                            type: SplitButton.Tonal
+                            menuOnTop: true
+                            menuItems: filterItems
+                            active: filterItems[Picker.currentFilter] ?? null
+                            stateLayer.onClicked: filterButton.expanded = !filterButton.expanded
+                            menu.onItemSelected: item => Picker.currentFilter = filterItems.indexOf(item)
 
-                    StatusBar {
-                        id: statusBar
-
-                        Layout.fillWidth: true
-                        picker: true
-                        activeModel: splitContainer.activeModel
-                        activeTab: TabManager.currentTab
-                        zoomLevel: window.zoomLevel
-                        selectedCount: splitContainer.selectedPaths.length
-                        selectedName: splitContainer.selectedPaths.length === 1 ? splitContainer.selectedPaths[0].split("/").pop() : ""
-                        selectedEntry: window.selectedEntries.length === 1 ? window.selectedEntries[0] : null
-                        message: window.replacing ? qsTr("\"%1\" is already here, and will be replaced").arg(nameField.text) : ""
-                        onZoomChanged: level => window.zoomLevel = level
-
-                        trailing: [
-                            SplitButton {
-                                id: filterButton
-
-                                // The file types offered, as menu items.
-                                property list<MenuItem> filterItems
-
-                                visible: filterItems.length > 1
-                                Layout.fillHeight: true
-                                Layout.rightMargin: Tokens.spacing.small
-                                type: SplitButton.Tonal
-                                menuOnTop: true
-                                menuItems: filterItems
-                                active: filterItems[Picker.currentFilter] ?? null
-                                stateLayer.onClicked: filterButton.expanded = !filterButton.expanded
-                                menu.onItemSelected: item => Picker.currentFilter = filterItems.indexOf(item)
-
-                                Component.onCompleted: {
-                                    const items = [];
-                                    for (const f of Picker.filters)
-                                        items.push(filterItem.createObject(filterButton, { text: f.label }));
-                                    filterItems = items;
-                                }
-                            },
-                            TextButton {
-                                id: confirmButton
-
-                                Layout.fillHeight: true
-                                Layout.preferredWidth: Math.max(confirmButton.implicitWidth, cancelButton.implicitWidth)
-                                isRound: true
-                                horizontalPadding: Tokens.padding.largeIncreased
-                                disabled: window.choice.length === 0
-                                text: window.confirmLabel
-                                onClicked: window.accept()
-                            },
-                            TextButton {
-                                id: cancelButton
-
-                                Layout.fillHeight: true
-                                Layout.preferredWidth: Math.max(confirmButton.implicitWidth, cancelButton.implicitWidth)
-                                type: ButtonBase.Tonal
-                                isRound: true
-                                horizontalPadding: Tokens.padding.largeIncreased
-                                text: qsTr("Cancel")
-                                onClicked: Picker.cancel()
+                            Component.onCompleted: {
+                                const items = [];
+                                for (const f of Picker.filters)
+                                    items.push(filterItem.createObject(filterButton, { text: f.label }));
+                                filterItems = items;
                             }
-                        ]
-                    }
+                        },
+                        TextButton {
+                            id: confirmButton
+
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: Math.max(confirmButton.implicitWidth, cancelButton.implicitWidth)
+                            isRound: true
+                            horizontalPadding: Tokens.padding.largeIncreased
+                            disabled: window.choice.length === 0
+                            text: window.confirmLabel
+                            onClicked: window.accept()
+                        },
+                        TextButton {
+                            id: cancelButton
+
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: Math.max(confirmButton.implicitWidth, cancelButton.implicitWidth)
+                            type: ButtonBase.Tonal
+                            isRound: true
+                            horizontalPadding: Tokens.padding.largeIncreased
+                            text: qsTr("Cancel")
+                            onClicked: Picker.cancel()
+                        }
+                    ]
                 }
             }
         }
@@ -391,7 +371,7 @@ Controls.ApplicationWindow {
         // Escape cancels once there's nothing else for it to close.
         Shortcut {
             sequence: "Escape"
-            enabled: splitContainer.selectedPaths.length === 0 && !footerSearch.activeFocus && footerSearch.text.length === 0 && !navBar.isEditingPath && !navBar.isDeepSearching && !window.save
+            enabled: splitContainer.selectedPaths.length === 0 && !footerSearch.activeFocus && (window.save || footerSearch.text.length === 0) && !navBar.isEditingPath && !navBar.isDeepSearching
             onActivated: Picker.cancel()
         }
 
