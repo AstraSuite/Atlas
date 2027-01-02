@@ -37,7 +37,7 @@ Item {
         id: location
 
         anchors.left: upButton.right
-        anchors.right: hiddenToggle.left
+        anchors.right: searchToggle.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.leftMargin: Tokens.spacing.small
@@ -120,6 +120,71 @@ Item {
             Item {
                 property bool fillWidth: true // For ButtonRow
             }
+        }
+    }
+
+    // Search subfolders: the search field then looks in every folder below.
+    NavButton {
+        id: searchToggle
+
+        anchors.right: viewModeButton.left
+        anchors.rightMargin: Tokens.spacing.small
+        implicitWidth: height
+
+        type: ButtonBase.Tonal
+        icon: "manage_search"
+        isToggle: true
+        checked: root.dState.searchSubfolders
+        disabled: root.dState.save
+        onClicked: root.dState.searchSubfolders = !root.dState.searchSubfolders
+
+        StyledToolTip {
+            text: root.dState.searchSubfolders ? qsTr("Searching subfolders") : qsTr("Search subfolders (%1)").arg((ShortcutManager.bindings["nav.searchSubfolders"] || [])[0] || "")
+            visible: searchToggle.hovered
+        }
+    }
+
+    // View mode as in the file manager: the left half steps to the next
+    // mode, the arrow lists them all.
+    SplitButton {
+        id: viewModeButton
+
+        anchors.right: hiddenToggle.left
+        anchors.rightMargin: Tokens.spacing.small
+        anchors.verticalCenter: parent.verticalCenter
+
+        type: SplitButton.Tonal
+        horizontalPadding: Tokens.padding.small
+        verticalPadding: Tokens.padding.extraSmall
+
+        active: menuItems[Math.max(0, Math.min(menuItems.length - 1, root.dState.viewMode))]
+        stateLayer.onClicked: root.dState.viewMode = (root.dState.viewMode + 1) % menuItems.length
+        menu.onItemSelected: item => root.dState.viewMode = item.value
+
+        menuItems: [
+            MenuItem {
+                icon: "grid_view"
+                text: qsTr("Icons")
+                activeText: ""
+                value: 0
+            },
+            MenuItem {
+                icon: "view_list"
+                text: qsTr("Details")
+                activeText: ""
+                value: 1
+            },
+            MenuItem {
+                icon: "view_compact"
+                text: qsTr("Compact")
+                activeText: ""
+                value: 2
+            }
+        ]
+
+        StyledToolTip {
+            text: qsTr("View mode (Ctrl+1, Ctrl+2, Ctrl+3)")
+            visible: viewModeButton.stateLayer.containsMouse && !viewModeButton.expanded
         }
     }
 
