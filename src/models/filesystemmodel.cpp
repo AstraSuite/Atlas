@@ -9,6 +9,7 @@
 #include <KCoreDirLister>
 #include <KIO/Job>
 #include <KIO/ListJob>
+#include <QRegularExpression>
 #include <QCollator>
 #include <QDir>
 #include <QDirIterator>
@@ -503,6 +504,18 @@ QList<FileSystemEntry*> FileSystemModel::filterAndSort(const QList<FileSystemEnt
     const QString search = m_searchQuery.trimmed();
     const bool searchInFolder = m_isSearching && !m_searchSubfolders;
     const bool filtersActive = !m_nameFilters.isEmpty() && !m_nameFilters.contains(QStringLiteral("*"));
+    // A bare suffix ("png") matches as "*.png"; anything else is a glob on
+    // the whole name ("*.tar.gz", "Makefile"), as file choosers send them.
+    QList<QRegularExpression> globs;
+    if (filtersActive) {
+        for (const QString& f : m_nameFilters) {
+            const bool bareSuffix = !f.contains(QLatin1Char('*')) && !f.contains(QLatin1Char('?')) && !f.contains(QLatin1Char('['))
+                && !f.contains(QLatin1Char('.'));
+            const QString glob = bareSuffix ? QStringLiteral("*.") + f : f;
+            globs.append(QRegularExpression(QRegularExpression::wildcardToRegularExpression(glob, QRegularExpression::UnanchoredWildcardConversion),
+                QRegularExpression::CaseInsensitiveOption));
+        }
+    }
     QList<FileSystemEntry*> result;
     result.reserve(source.size());
     for (FileSystemEntry* e : source) {
@@ -513,10 +526,10 @@ QList<FileSystemEntry*> FileSystemModel::filterAndSort(const QList<FileSystemEnt
         if (searchInFolder && !e->name().contains(search, Qt::CaseInsensitive))
             continue;
         if (filtersActive && !e->isDir()) {
-            const QString suffix = e->suffix();
-            const bool match = std::any_of(m_nameFilters.cbegin(), m_nameFilters.cend(), [&](const QString& f) {
-                return f == QLatin1String("*.*") || f.compare(suffix, Qt::CaseInsensitive) == 0
-                    || f.compare(QStringLiteral("*.") + suffix, Qt::CaseInsensitive) == 0;
+            const QString name = e->name();
+            const bool match = std::any_of(globs.cbegin(), globs.cend(), [&](const QRegularExpression& re) {
+                const QRegularExpressionMatch m = re.match(name);
+                return m.hasMatch() && m.capturedStart() == 0 && m.capturedLength() == name.size();
             });
             if (!match)
                 continue;
