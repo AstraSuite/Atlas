@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 // Adapted from caelestia-shell (30089ef7, components/filedialog/FileDialog.qml), GPL-3.0-or-later.
 // Copyright (c) the caelestia-shell contributors; see THIRD_PARTY_NOTICES.md.
 
+import QtCore
 import QtQuick
 import QtQuick.Controls as Controls
 
@@ -13,6 +14,19 @@ Controls.ApplicationWindow {
     property PickerState dState: PickerState {
         cwd: splitPath(TabManager.currentTab ? TabManager.currentTab.currentPath : FileUtils.expandPath("~"))
         showHidden: AppController.showHidden
+        viewMode: pickerSettings.viewMode
+        zoom: AppController.iconZoomLevel > 0 ? AppController.iconZoomLevel : 80
+        onViewModeChanged: pickerSettings.viewMode = viewMode
+        onZoomChanged: AppController.iconZoomLevel = Math.round(zoom)
+    }
+
+    // The picker's own view mode, kept between picks; the zoom is the file
+    // manager's.
+    Settings {
+        id: pickerSettings
+
+        category: "picker"
+        property int viewMode: AppController.defaultViewMode
     }
 
     function handleEnter(): void {
@@ -21,7 +35,9 @@ Controls.ApplicationWindow {
             return;
         }
 
-        if (dState.selectedPath?.isDir && !dState.folderMode)
+        if (dState.selectedPath?.isDir && !dState.folderMode && dState.deepSearching)
+            dState.cdToPath(dState.selectedPath.path);
+        else if (dState.selectedPath?.isDir && !dState.folderMode)
             dState.cdInto(dState.selectedPath.name);
         else
             dState.accept();
@@ -87,6 +103,47 @@ Controls.ApplicationWindow {
         Keys.onRightPressed: folderContents.navRight()
         Keys.onUpPressed: folderContents.navUp()
         Keys.onDownPressed: folderContents.navDown()
+    }
+
+    // The file manager's shortcuts for these, as the user has bound them.
+    AppShortcut {
+        actionId: "view.zoomIn"
+        onActivated: root.dState.zoomIn()
+    }
+
+    AppShortcut {
+        actionId: "view.zoomOut"
+        onActivated: root.dState.zoomOut()
+    }
+
+    AppShortcut {
+        actionId: "view.zoomReset"
+        onActivated: root.dState.zoom = 80
+    }
+
+    AppShortcut {
+        actionId: "view.grid"
+        onActivated: root.dState.viewMode = 0
+    }
+
+    AppShortcut {
+        actionId: "view.details"
+        onActivated: root.dState.viewMode = 1
+    }
+
+    AppShortcut {
+        actionId: "view.compact"
+        onActivated: root.dState.viewMode = 2
+    }
+
+    AppShortcut {
+        actionId: "nav.searchSubfolders"
+        active: !root.dState.save
+        onActivated: {
+            root.dState.searchSubfolders = !root.dState.searchSubfolders;
+            if (root.dState.searchSubfolders)
+                search.forceActiveFocus();
+        }
     }
 
     Item {
@@ -170,7 +227,7 @@ Controls.ApplicationWindow {
     Item {
         id: searchWrapper
 
-        readonly property bool open: root.dState.save || root.dState.search
+        readonly property bool open: root.dState.save || root.dState.search || root.dState.searchSubfolders
         readonly property int realHeight: search.implicitHeight + search.anchors.topMargin + Tokens.padding.extraSmall
 
         anchors.left: sidebar.right
@@ -203,7 +260,8 @@ Controls.ApplicationWindow {
                     Picker.cancel();
             }
             onActiveFocusChanged: {
-                if (!activeFocus && text && !root.dState.save)
+                // A subfolder search stays up while you pick from its results.
+                if (!activeFocus && text && !root.dState.save && !root.dState.searchSubfolders)
                     clear();
             }
             onTextChanged: {

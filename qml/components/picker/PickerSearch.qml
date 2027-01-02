@@ -18,7 +18,7 @@ StyledTextField {
     implicitWidth: Math.max(400, parent.width * 0.7)
     radius: Tokens.rounding.small
     verticalPadding: Tokens.padding.small
-    placeholderText: dState.save ? qsTr("Save as") : qsTr("Search")
+    placeholderText: dState.save ? qsTr("Save as") : dState.searchSubfolders ? qsTr("Search this folder and its subfolders") : qsTr("Search")
     persistentSelection: true
 
     Keys.onUpPressed: event => {
