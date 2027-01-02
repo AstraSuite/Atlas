@@ -19,6 +19,9 @@ StyledRect {
     property bool isDeepSearching: false
     // Shown as a check beside the menu's Preview Panel entry.
     property bool previewOpen: false
+    // The file chooser: the show-hidden toggle takes the app menu's place,
+    // and there's no trash to empty.
+    property bool picker: false
     property string deepQuery: ""
     // The location pill's height, for the tab track under it.
     readonly property real locationHeight: location.implicitHeight
@@ -690,7 +693,7 @@ StyledRect {
 
         IconTextButton {
             visible: {
-                if (!root.activeTab) return false;
+                if (root.picker || !root.activeTab) return false;
                 let p = (root.activePane === 1 && root.activeTab.isSplit) ? root.activeTab.splitPath : root.activeTab.currentPath;
                 return p && (p.indexOf("/Trash") !== -1 || p.indexOf("trash:") !== -1);
             }
@@ -753,8 +756,21 @@ StyledRect {
 
         // Dolphin-style app menu: the less used window controls in one place.
         NavButton {
+            id: hiddenToggle
+
+            visible: root.picker
+            type: IconButton.Tonal
+            isToggle: true
+            checked: AppController.showHidden
+            icon: "visibility"
+            tip: qsTr("Show hidden files (%1)").arg((ShortcutManager.bindings["view.toggleHidden"] || [])[0] || "")
+            onClicked: AppController.showHidden = !AppController.showHidden
+        }
+
+        NavButton {
             id: appMenuButton
 
+            visible: !root.picker
             icon: "menu"
             tip: appMenu.expanded ? "" : qsTr("Menu")
             disabled: false
