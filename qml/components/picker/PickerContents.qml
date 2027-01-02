@@ -12,7 +12,13 @@ Item {
 
     required property PickerState dState
 
-    readonly property int itemWidth: 140
+    // Icons: a tile per file, sized by the zoom. Details: a row per file with
+    // its size, date and type. Compact: smaller rows, several to a line.
+    readonly property int viewMode: dState.viewMode
+    readonly property bool rows: viewMode !== 0
+    readonly property int itemWidth: Math.round(dState.zoom + 60)
+    readonly property int rowIconSize: Math.max(16, Math.min(64, Math.round(22 * dState.zoom / 80)))
+    readonly property int compactWidth: Math.round(Math.max(200, 160 + dState.zoom))
 
     function navBy(delta: int): void {
         if (grid.count === 0)
@@ -47,7 +53,10 @@ Item {
     }
 
     function open(entry): void {
-        if (entry.isDir)
+        // A subfolder search lists folders from anywhere below, so go by path.
+        if (entry.isDir && root.dState.deepSearching)
+            root.dState.cdToPath(entry.path);
+        else if (entry.isDir)
             root.dState.cdInto(entry.name);
         else if (root.dState.save)
             root.dState.pickName(entry.name);
@@ -138,6 +147,8 @@ Item {
                     Layout.topMargin: Tokens.spacing.small
                     Layout.alignment: Qt.AlignHCenter
                     text: {
+                        if (root.dState.deepSearching)
+                            return model.isLoading ? qsTr("Searching…") : qsTr("Nothing found");
                         if (noFiles.clicks >= 12)
                             return qsTr("This folder is done with you");
                         if (noFiles.clicks >= 6)
@@ -152,6 +163,8 @@ Item {
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
                     text: {
+                        if (root.dState.deepSearching)
+                            return qsTr("Looking in %1 and every folder inside it").arg(root.dState.cwd[root.dState.cwd.length - 1] || "/");
                         if (noFiles.clicks >= 16)
                             return qsTr("You win. I'm out.");
                         if (noFiles.clicks >= 12)
@@ -196,6 +209,18 @@ Item {
             flickable: view
         }
 
+        // Ctrl+wheel zooms, as in the file manager.
+        WheelHandler {
+            acceptedModifiers: Qt.ControlModifier
+            onWheel: event => {
+                if (event.angleDelta.y > 0)
+                    root.dState.zoomIn();
+                else if (event.angleDelta.y < 0)
+                    root.dState.zoomOut();
+                event.accepted = true;
+            }
+        }
+
         LazyGridView {
             id: grid
 
@@ -203,7 +228,8 @@ Item {
             anchors.right: parent.right
             implicitHeight: contentHeight
 
-            cellWidth: root.itemWidth
+            columns: root.viewMode === 1 ? 1 : 0
+            cellWidth: root.viewMode === 2 ? root.compactWidth : root.itemWidth
             columnSpacing: Tokens.spacing.extraSmall
             rowSpacing: Tokens.spacing.extraSmall
             removeDuration: Tokens.anim.durations.expressiveDefaultEffects
@@ -214,7 +240,9 @@ Item {
             model: FilterModel {
                 id: filtered
 
-                filter: root.dState.save ? "" : root.dState.search
+                // A subfolder search is done by the model; the filter only
+                // narrows the open folder.
+                filter: root.dState.save || root.dState.searchSubfolders ? "" : root.dState.search
                 propertyName: "name"
                 sourceModel: FileSystemModel {
                     id: model
@@ -223,6 +251,8 @@ Item {
                     showHidden: root.dState.showHidden
                     showDirsFirst: true
                     nameFilters: Picker.patterns
+                    searchSubfolders: root.dState.searchSubfolders
+                    searchQuery: root.dState.deepSearching ? root.dState.search : ""
                 }
             }
 
@@ -241,16 +271,31 @@ Item {
         required property var modelData
 
         readonly property bool isCurrentItem: modelData && root.dState.isSelected(modelData.path)
-        readonly property int radius: Tokens.rounding.largeIncreased
+        readonly property int radius: root.rows ? Tokens.rounding.medium : Tokens.rounding.largeIncreased
+        readonly property string thumbSource: {
+            const file = item.modelData;
+            if (!file || !file.hasThumbnail)
+                return "";
+            const t = file.lastModified ? file.lastModified.getTime() : file.size;
+            return "image://thumb/" + file.path + "?t=" + t;
+        }
+        // Where a subfolder search found it, from the open folder down.
+        readonly property string location: {
+            if (!root.dState.deepSearching || !modelData)
+                return "";
+            const base = root.dState.cwdPath === "/" ? "" : root.dState.cwdPath;
+            const parent = modelData.path.substring(0, modelData.path.lastIndexOf("/"));
+            return parent.startsWith(base) ? (parent.substring(base.length + 1) || ".") : parent;
+        }
 
-        implicitWidth: root.itemWidth
-        implicitHeight: icon.implicitHeight + name.anchors.topMargin + name.implicitHeight + Tokens.padding.medium * 2
+        implicitWidth: root.rows ? grid.resolvedCellWidth : root.itemWidth
+        implicitHeight: root.rows ? row.implicitHeight + Tokens.padding.small * 2 : icon.implicitHeight + name.anchors.topMargin + name.implicitHeight + Tokens.padding.medium * 2
 
         opacity: LazyGridView.adding || LazyGridView.removing ? 0 : 1
 
         StyledRect {
             anchors.fill: parent
-            anchors.margins: item.isCurrentItem ? 0 : Tokens.padding.medium
+            anchors.margins: item.isCurrentItem || root.rows ? 0 : Tokens.padding.medium
             radius: item.radius
             color: Qt.alpha(Colours.palette.m3primaryContainer, item.isCurrentItem ? 1 : 0)
 
@@ -266,9 +311,11 @@ Item {
             onDoubleClicked: root.open(item.modelData)
         }
 
+        // Icons
         Visual {
             id: icon
 
+            visible: !root.rows
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
             anchors.topMargin: Tokens.padding.medium
@@ -279,14 +326,8 @@ Item {
             height: implicitHeight
             opacity: !ready ? 0 : item.modelData?.name.startsWith(".") ? 0.5 : 1
 
-            source: {
-                const file = item.modelData;
-                if (!file || !file.hasThumbnail)
-                    return "";
-                const t = file.lastModified ? file.lastModified.getTime() : file.size;
-                return "image://thumb/" + file.path + "?t=" + t;
-            }
-            fallbackSource: item.modelData ? item.modelData.iconSource : ""
+            source: visible ? item.thumbSource : ""
+            fallbackSource: visible && item.modelData ? item.modelData.iconSource : ""
 
             Behavior on opacity {
                 Anim {
@@ -298,6 +339,7 @@ Item {
         StyledText {
             id: name
 
+            visible: !root.rows
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: icon.bottom
@@ -312,6 +354,81 @@ Item {
             text: item.modelData ? item.modelData.name : ""
         }
 
+        // Details and compact
+        RowLayout {
+            id: row
+
+            visible: root.rows
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: Tokens.padding.medium
+            anchors.rightMargin: Tokens.padding.medium
+            spacing: Tokens.spacing.medium
+
+            Visual {
+                Layout.preferredWidth: root.rowIconSize
+                Layout.preferredHeight: root.rowIconSize
+                implicitWidth: root.rowIconSize
+                implicitHeight: root.rowIconSize
+                opacity: !ready ? 0 : item.modelData?.name.startsWith(".") ? 0.5 : 1
+
+                source: row.visible ? item.thumbSource : ""
+                fallbackSource: row.visible && item.modelData ? item.modelData.iconSource : ""
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                StyledText {
+                    Layout.fillWidth: true
+                    color: item.isCurrentItem ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                    font: root.viewMode === 1 ? Tokens.font.body.medium : Tokens.font.body.small
+                    elide: Text.ElideMiddle
+                    text: item.modelData ? item.modelData.name : ""
+                }
+
+                // In compact rows the search location goes under the name.
+                StyledText {
+                    Layout.fillWidth: true
+                    visible: root.viewMode === 2 && item.location.length > 0
+                    color: item.isCurrentItem ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
+                    font: Tokens.font.label.small
+                    elide: Text.ElideMiddle
+                    text: item.location
+                }
+            }
+
+            DetailCell {
+                selected: item.isCurrentItem
+                visible: root.viewMode === 1 && item.location.length > 0
+                Layout.preferredWidth: Math.round(grid.width * 0.22)
+                elide: Text.ElideMiddle
+                text: item.location
+            }
+
+            DetailCell {
+                selected: item.isCurrentItem
+                Layout.preferredWidth: 90
+                horizontalAlignment: Text.AlignRight
+                text: item.modelData && !item.modelData.isDir ? item.modelData.formattedSize : ""
+            }
+
+            DetailCell {
+                selected: item.isCurrentItem
+                Layout.preferredWidth: 150
+                text: item.modelData ? item.modelData.formattedDate : ""
+            }
+
+            DetailCell {
+                selected: item.isCurrentItem
+                visible: root.viewMode === 1 && item.location.length === 0
+                Layout.preferredWidth: Math.round(grid.width * 0.18)
+                text: item.modelData ? item.modelData.mimeDescription : ""
+            }
+        }
+
         Behavior on implicitHeight {
             enabled: item.LazyGridView.ready
 
@@ -323,5 +440,15 @@ Item {
                 type: Anim.DefaultEffects
             }
         }
+    }
+
+    // A details column: dimmer than the name, shown only in the details view.
+    component DetailCell: StyledText {
+        property bool selected
+
+        visible: root.viewMode === 1
+        color: selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
+        font: Tokens.font.body.small
+        elide: Text.ElideRight
     }
 }
