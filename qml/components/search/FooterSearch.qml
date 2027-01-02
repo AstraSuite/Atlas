@@ -4,6 +4,9 @@
 // Type-to-filter search under the file view. Atlas keeps the filter while
 // the results have focus (Enter and the arrows hand the keyboard to them),
 // and drops it when the folder changes.
+//
+// With nameEntry set it names a file instead (the file chooser's Save as):
+// Enter submits, and the text stays when the keyboard goes back to the files.
 
 import QtQuick
 
@@ -12,6 +15,9 @@ StyledTextField {
 
     // Where Enter and the arrows send the keyboard: the split view container.
     property Item results
+    property bool nameEntry: false
+
+    signal submitted
 
     function open(initial: string): void {
         if (initial)
@@ -21,7 +27,8 @@ StyledTextField {
     }
 
     function close(): void {
-        clear();
+        if (!nameEntry)
+            clear();
         focusResults();
     }
 
@@ -37,11 +44,15 @@ StyledTextField {
     persistentSelection: true
 
     Keys.onReturnPressed: {
-        if (results)
+        if (nameEntry)
+            submitted();
+        else if (results)
             results.selectFirstResult();
     }
     Keys.onEnterPressed: {
-        if (results)
+        if (nameEntry)
+            submitted();
+        else if (results)
             results.selectFirstResult();
     }
     Keys.onDownPressed: {
@@ -67,7 +78,7 @@ StyledTextField {
     Keys.onEscapePressed: close()
 
     onTextChanged: {
-        if (!text && activeFocus)
+        if (!nameEntry && !text && activeFocus)
             focusResults();
     }
 
@@ -75,7 +86,8 @@ StyledTextField {
     Connections {
         target: TabManager
         function onCurrentIndexChanged() {
-            root.clear();
+            if (!root.nameEntry)
+                root.clear();
         }
     }
 
